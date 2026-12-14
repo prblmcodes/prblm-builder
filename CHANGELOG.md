@@ -14,6 +14,13 @@ needed — see [1.x → 2.0](docs/UPGRADING.md#notes-per-version).
 - **Two columns for every block** in that dialog, at every level: short fields two per
   row; rich text, text areas, lists and groups full width; an unpaired field full width.
   No setting needed (`PRBLM_BUILDER_SITE_BLOCK_COLUMNS` still covers the rest of the admin).
+- The dialog is 60% of the screen wide (720–1100px) and at most 85% tall. Wagtail's dashed
+  guide lines are quieter in it: none along the whole section, faint grey for groups, a
+  little stronger for the group being edited.
+- **Light and dark:** the builder (sidebar, canvas background, dialog, menus) takes its
+  colours from Wagtail's theme, so it follows each user's light / dark / contrast choice;
+  so does the Block library. Section previews keep the site's own look.
+- The page title in the sidebar's Page tab is a normal-sized field.
 - **Section settings** (`Meta.builder_settings`) are on a **Settings** tab in the dialog,
   next to **Content** (backgrounds as swatches), instead of a ⚙ popover.
 - The page's other Content fields (title, intro, other StreamFields…) are in the sidebar's

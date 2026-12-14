@@ -532,7 +532,14 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   in the sidebar the palette already uses), with Content / Settings tabs and two columns for every block. Also
   decided then: the plugin leaves Wagtail 8.1's **auto-save** alone (it now saves builder
   changes as they happen, which surprised the owner) and the docs tell sites to set
-  `WAGTAIL_AUTOSAVE_INTERVAL = 0` to save only on Save draft / Publish.
+  `WAGTAIL_AUTOSAVE_INTERVAL = 0` to save only on Save draft / Publish. A second round:
+  the builder follows Wagtail's light / dark theme (it was light only), the dialog is 60% of
+  the screen (720–1100px) and at most 85% tall, the Page tab's title is a normal field,
+  Wagtail's guide lines are quiet in the dialog (no section-wide line; faint grey, a bit
+  stronger for the group being edited), and the sidebar lost its scrollbar (the search
+  box overflowed: Wagtail's input styles reset `box-sizing`). Lesson: the 2.0 CSS rewrite
+  scoped everything to `.pb-root` and silently broke the Block library page, which isn't
+  inside one — it now has `library.css`; check the library in a browser after CSS changes.
 
 ---
 
@@ -733,7 +740,7 @@ prblm_builder/                the installable app (what the wheel ships)
   settings.py        PRBLM_BUILDER_* readers (all optional)
   wagtail_hooks.py   admin URLs, Page builder menu, form-columns assets
   templates/prblm_builder/  layout_panel.html (the builder), demo.html
-  static/prblm_builder/     builder.css, builder.js, stream-hook.js, frames.js, fold.js,
+  static/prblm_builder/     builder.css, library.css (Block library page), builder.js, stream-hook.js, frames.js, fold.js,
                             form-columns.*, vendor/sortable.min.js
   tests/test_builder.py     generic integration tests (shipped)
 tests/                        test project (repo only, not shipped)
@@ -799,7 +806,9 @@ block's default content into one HTML file and screenshotting it with headless C
 9. **Single-frame canvas** — render the whole page in one frame (sections as positioned
    regions) so CSS / scripts that read neighbouring sections (`section + section`, a wave
    coloured by the next section) work too. Big rewrite; noted in 0.9, not planned.
-10. **Dark mode** for the builder UI and Block library (they use fixed light colours).
+10. ~~**Dark mode**~~ — done in 2.0: the builder takes its colours from Wagtail's theme
+    variables; the Block library (not an admin page) gets the user's Wagtail theme classes
+    and its own light / dark values (`library.css`). Previews keep the site's look.
 12. ~~**One editor (Content + Layout)**~~ — done in 2.0, as the only editor (no setting to
     bring back two tabs: keeping both would have kept all of the sync code). Sections are
     edited in the sidebar, not a dialog, so the canvas stays visible while typing. Plan and

@@ -32,6 +32,7 @@ neutral generated).
 - `prblm_builder/previews.py` — iframe frame (+ preview template, asset tags), trimming, "Not edited yet"; `sites.py` — per-site preview settings.
 - `prblm_builder/views.py` — `builder_context` (the panel's context + `pb-config` JSON) / `new_section` (Wagtail form state for a new or pasted section) / preview (GET demo, POST one section's current form fields) / demo; the old builder URLs redirect to the editor. Pages are saved only through Wagtail's edit form.
 - `prblm_builder/static/prblm_builder/builder.{js,css}` — the canvas, in the editor page itself (no outer iframe; CSS scoped to `.pb-root`): drives the StreamField, section previews via POST → `srcdoc`, the section dialog (Content / Settings tabs), undo/redo (layout snapshots + one step per field), overlap; `stream-hook.js` — finds the StreamField's JS object on every Wagtail (hooks telepath; `rootBlock` on 8.1); `frames.js` — measuring preview frames: margins, negative-margin overlaps, transparent headers (shared with the Block library); `fold.js` — foldable groups.
+- `prblm_builder/static/prblm_builder/library.css` — the Block library page's layout + light/dark colours (it's not an admin page and has no `.pb-root`; `views._theme_class` gives it the user's Wagtail theme classes). builder.css takes its colours from Wagtail's `--w-color-*` variables, so it follows the admin theme; previews keep the site's look.
 - `prblm_builder/static/prblm_builder/form-columns.{js,css}` — two-column block forms
   (CSS does the layout; JS only marks unpaired fields; built-ins = `pbk-form` class, site
   blocks via `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` + `form-columns-site.css`; every block in
@@ -84,6 +85,7 @@ neutral generated).
 - **Built-in block CSS:** every rule scoped to `.pbk…`; the shield at the top of
   `blocks.css` (`all:revert`, one class of specificity) must stay *before* the block rules.
   After CSS changes, compare all 21 blocks with/without a hostile site stylesheet.
+- **Check both themes and the Block library** after builder CSS changes: Wagtail light + dark (Playwright `color_scheme="dark"`), and the library page, which shares builder.css but isn't inside `.pb-root`.
 - **Check CSS / JS in a real browser** — screenshot blocks with headless Chrome, and drive
   admin flows with Playwright (`channel="chrome"`) against a throwaway dev server (see the
   history doc); Django tests can't run the JS or see layout.

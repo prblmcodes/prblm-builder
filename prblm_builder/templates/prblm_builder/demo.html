@@ -1,11 +1,13 @@
 {% load prblm_builder_tags %}<!doctype html>
-<html lang="en">
+{% comment %}Wagtail's theme classes (the user's light / dark / system choice): library.css follows them.{% endcomment %}
+<html lang="en" class="{{ theme_class|default:'w-theme-system' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Block library</title>
   <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="{% prblm_static 'prblm_builder/builder.css' %}">
+  <link rel="stylesheet" href="{% prblm_static 'prblm_builder/library.css' %}">
   <script src="{% prblm_static 'prblm_builder/frames.js' %}" defer></script>
   <script src="{% prblm_static 'prblm_builder/fold.js' %}" defer></script>
   <style>
@@ -14,48 +16,49 @@
     .bl-head h2{margin:0;font-family:var(--pb-font);font-size:22px}
     .bl-head p{margin:4px 0 0;color:var(--pb-mute);font-size:13.5px}
     .bl-group-title{margin:28px 2px 2px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:var(--pb-mute)}
-    .bl-card{background:#fff;border:1px solid var(--pb-line);border-radius:12px;margin:14px 0;overflow:hidden;scroll-margin-top:80px}
-    /* The card's label strip: tinted (never white, so it can't merge with a white section),
-       a dark divider and an accent edge, with text that passes WCAG AA on the tint. */
+    .bl-card{background:var(--pb-panel);border:1px solid var(--pb-line);border-radius:12px;margin:14px 0;overflow:hidden;scroll-margin-top:80px}
+    /* The card's label strip: tinted with the accent (never the page colour, so it can't
+       merge with a section), a divider and an accent edge; text in the theme's ink. */
     .bl-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:11px 14px 11px 12px;
-      background:#dde4f0;border-bottom:2px solid #8a97ad;border-left:4px solid var(--pb-accent);color:#1f2937}
+      background:#dde4f0;background:color-mix(in srgb,var(--pb-accent) 16%,var(--pb-panel));
+      border-bottom:2px solid color-mix(in srgb,var(--pb-accent) 45%,var(--pb-panel));border-left:4px solid var(--pb-accent);color:var(--pb-ink)}
     .bl-card-main{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
     .bl-card-side{flex:none;max-width:45%;text-align:right}
     .bl-card-head h3{margin:0;font-size:15px;font-weight:600}
-    .bl-card-desc{flex-basis:100%;margin:2px 0 0;font-size:13px;color:#475569}
-    .bl-card-head code{font-size:11px;color:#334155;background:#f5f7fb;padding:2px 7px;border-radius:5px}
+    .bl-card-desc{flex-basis:100%;margin:2px 0 0;font-size:13px;color:var(--pb-mute)}
+    .bl-card-head code{font-size:11px;color:var(--pb-ink);background:var(--pb-panel);padding:2px 7px;border-radius:5px}
     .bl-frame-wrap{position:relative;overflow:hidden;background:#fff;padding:0;min-height:40px}
     .bl-frame{position:absolute;top:0;left:0;display:block;width:100%;border:0;background:#fff;transform-origin:top left}
-    .bl-usage{margin:2px 0 0;font-size:12.5px;color:#475569}
-    .bl-usage summary{cursor:pointer;color:#1d4f8a;font-weight:600;list-style-position:inside}
+    .bl-usage{margin:2px 0 0;font-size:12.5px;color:var(--pb-mute)}
+    .bl-usage summary{cursor:pointer;color:var(--pb-link);font-weight:600;list-style-position:inside}
     .bl-usage ul{margin:6px 0 2px;padding:0;list-style:none;text-align:right}
     .bl-usage li{margin:2px 0}
-    .bl-usage a{color:#1d4f8a}
-    .bl-unused{color:#7a3f00}
-    .bl-source{margin:0;padding:8px 14px;border-top:1px solid #e5e7eb;font-size:12.5px;color:#475569;background:#fafbfc}
-    .bl-source a{color:#1d4f8a;font-weight:600}
-    .bl-source-placeholder{color:#7a3f00}
-    .bl-origin{font-size:11px;color:#475569}
-    .bl-filter{display:inline-flex;gap:2px;margin:12px 0 0;padding:3px;background:#f1f2f6;border-radius:9px}
-    .bl-filter button{border:0;background:transparent;padding:6px 11px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:600;color:#55555c;cursor:pointer}
-    .bl-filter button[aria-pressed="true"]{background:#fff;color:var(--pb-ink);box-shadow:0 1px 3px rgba(20,20,40,.12)}
+    .bl-usage a{color:var(--pb-link)}
+    .bl-unused{color:var(--pb-warn-ink)}
+    .bl-source{margin:0;padding:8px 14px;border-top:1px solid var(--pb-line);font-size:12.5px;color:var(--pb-mute);background:var(--pb-panel)}
+    .bl-source a{color:var(--pb-link);font-weight:600}
+    .bl-source-placeholder{color:var(--pb-warn-ink)}
+    .bl-origin{font-size:11px;color:var(--pb-mute)}
+    .bl-filter{display:inline-flex;gap:2px;margin:12px 0 0;padding:3px;background:var(--pb-soft);border-radius:9px}
+    .bl-filter button{border:0;background:transparent;padding:6px 11px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:600;color:var(--pb-mute);cursor:pointer}
+    .bl-filter button[aria-pressed="true"]{background:var(--pb-panel);color:var(--pb-ink);box-shadow:0 1px 3px rgba(20,20,40,.12)}
     /* "Preview as" site tabs: underlined tabs, so they don't look like the kind pills. */
     .bl-sites{display:flex;flex-wrap:wrap;align-items:flex-end;gap:2px 4px;margin:0 2px 18px;border-bottom:1px solid var(--pb-line)}
     .bl-sites-label{margin:0 8px 9px 0;font-size:12.5px;font-weight:600;color:var(--pb-mute)}
-    .bl-sites a{display:block;padding:8px 12px 7px;margin-bottom:-1px;font-size:13.5px;font-weight:600;color:#55555c;
+    .bl-sites a{display:block;padding:8px 12px 7px;margin-bottom:-1px;font-size:13.5px;font-weight:600;color:var(--pb-mute);
       text-decoration:none;border-bottom:3px solid transparent}
     .bl-sites a:hover{color:var(--pb-ink)}
     .bl-sites a[aria-current="page"]{color:var(--pb-accent);border-bottom-color:var(--pb-accent)}
     .bl-sites-note{font-weight:400;color:var(--pb-mute)}
-    .bl-site{padding:6px 9px;margin-bottom:8px;border:1px solid var(--pb-line);border-radius:8px;font:inherit;font-size:13px;background:#fff}
-    .nav-link{display:block;padding:6px 10px;border-radius:7px;font-size:13.5px;color:#55555c;text-decoration:none}
-    .nav-link:hover{background:#f6f1ee;color:var(--pb-ink)}
+    .bl-site{padding:6px 9px;margin-bottom:8px;border:1px solid var(--pb-line-strong);border-radius:8px;font:inherit;font-size:13px;background:var(--pb-field);color:var(--pb-ink)}
+    .nav-link{display:block;padding:6px 10px;border-radius:7px;font-size:13.5px;color:var(--pb-mute);text-decoration:none}
+    .nav-link:hover{background:var(--pb-hover);color:var(--pb-ink)}
     .nav-link.active{background:rgba(43,108,176,.12);color:var(--pb-accent);font-weight:600}
-    .bl-skip{margin:36px 0 0;border:1px dashed var(--pb-line);border-radius:12px;background:#fafafb}
+    .bl-skip{margin:36px 0 0;border:1px dashed var(--pb-line-strong);border-radius:12px;background:var(--pb-panel)}
     .bl-skip summary{cursor:pointer;padding:12px 14px;font-size:13.5px;color:var(--pb-mute)}
-    .bl-skip ul{margin:0;padding:0 14px 12px 32px;font-size:13px;color:#55555c}
+    .bl-skip ul{margin:0;padding:0 14px 12px 32px;font-size:13px;color:var(--pb-mute)}
     .bl-skip li{margin:5px 0}
-    .bl-skip code{font-size:11px;background:#f3f3f6;padding:2px 6px;border-radius:5px}
+    .bl-skip code{font-size:11px;background:var(--pb-soft);padding:2px 6px;border-radius:5px}
     .bl-kind-head,.bl-group-head{max-width:100%}
     .bl-kind-head{margin:34px 2px 0;padding-bottom:8px;border-bottom:1px solid var(--pb-line)}
     .bl-head + .bl-kind-head{margin-top:10px}
@@ -134,7 +137,7 @@
       {% endif %}
       <div class="bl-head">
         <h2>Block library</h2>
-        <p>{{ total }} section{{ total|pluralize }} you can drop onto a page — shown with demo content. Use these in the <strong>Layout</strong> builder.</p>
+        <p>{{ total }} section{{ total|pluralize }} you can drop onto a page — shown with demo content. Add them on a page from the builder in the page editor's <strong>Content</strong> tab.</p>
         <div class="bl-filter" role="group" aria-label="Show">
           <button type="button" data-filter="all" aria-pressed="true">All</button>
           <button type="button" data-filter="used" aria-pressed="false">Used on pages</button>
@@ -187,7 +190,7 @@
             {% endfor %}
           </ul>
           <p style="margin:0;padding:0 14px 12px;font-size:12.5px;color:var(--pb-mute)">
-            These still appear in the Layout palette. To hide one, add <code>builder = False</code>
+            These still appear in the builder's list of sections. To hide one, add <code>builder = False</code>
             to the block's <code>Meta</code>, or list it in <code>PRBLM_BUILDER_EXCLUDE_BLOCKS</code>.
           </p>
         </details>

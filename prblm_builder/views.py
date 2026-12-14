@@ -426,6 +426,20 @@ def new_section(request):
                          "state": block.get_form_state(value), "seeded": seeded})
 
 
+def _theme_class(request):
+    """Wagtail's theme classes for the user (light / dark / system, contrast), like the
+    admin's own <html> — for the Block library, which isn't an admin page. Wagtail's
+    `admin_theme_classname` tag isn't used: on 7.0 it needs a request in the context."""
+    theme, contrast = "system", "system"
+    try:
+        profile = request.user.wagtail_userprofile
+        theme = profile.theme or theme
+        contrast = (profile.contrast or contrast).split("_")[0]
+    except Exception:          # no profile yet, anonymous user, an older/newer Wagtail
+        pass
+    return f"w-theme-{theme} w-contrast-{contrast}"
+
+
 def demo(request):
     """The block library — every previewable block in the project, grouped, each with
     a live demo preview (same content engine as the builder). Admin-only via the URL."""
@@ -483,6 +497,7 @@ def demo(request):
         if kind_entry["groups"]:
             kinds.append(kind_entry)
     return render(request, "prblm_builder/demo.html", {
+        "theme_class": _theme_class(request),
         "groups": groups,
         "kinds": kinds,
         # Kind headings ("Built-in blocks" / "Your site's blocks") only when both exist.

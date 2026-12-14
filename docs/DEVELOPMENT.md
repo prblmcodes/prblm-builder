@@ -25,7 +25,8 @@ prblm_builder/                  the installable Django app
   chrome.py                     header/footer around the canvas (template setting / hooks)
   templates/prblm_builder/      layout_panel.html (the builder), demo.html (library)
   templatetags/prblm_builder_tags.py   {% prblm_static %} — static URL + ?v=<version>
-  static/prblm_builder/         builder.js (drives Wagtail's StreamField), builder.css, fold.js,
+  static/prblm_builder/         builder.js (drives Wagtail's StreamField), builder.css, library.css
+                                (the Block library page), fold.js,
                                 stream-hook.js (finds the StreamField's JS object), vendor/sortable.min.js,
                                 frames.js (measuring frames, margins, overlap), form-columns.js/.css
                                 (two-column forms), form-columns-site.css

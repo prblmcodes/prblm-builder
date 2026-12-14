@@ -1,0 +1,61 @@
+/* prblm-builder — the Block library page (demo.html): its own page (no Wagtail admin
+   stylesheet), so it sets the colours builder.css uses. They follow the user's Wagtail
+   theme: <html> carries Wagtail's own classes (w-theme-light / dark / system), and the
+   values mirror Wagtail's light and dark admin colours. The block previews keep the
+   site's own look. Loaded after builder.css. */
+html{
+  --pb-panel:#fff; --pb-field:#fff; --pb-ink:#1f1f23; --pb-mute:#5f5f66;
+  --pb-line:#e3e3e8; --pb-line-strong:#b9bcc6; --pb-soft:#f1f2f6; --pb-bg:#ececef;
+  --pb-hover:rgba(0,0,0,.06); --pb-link:#1d4f8a; --pb-warn-ink:#7a3f00;
+  --pb-warn-bg:#fff7e6; --pb-warn-line:#f0c27a;
+  --pb-accent:#2b6cb0; --pb-accent-soft:#8fb6de; --pb-accent-ink:#fff; --pb-bar-h:60px;
+  --pb-font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+html.w-theme-dark{
+  --pb-panel:#262626; --pb-field:#262626; --pb-ink:#f6f6f8; --pb-mute:#c8c8c8;
+  --pb-line:#333; --pb-line-strong:#5c5c5c; --pb-soft:#333; --pb-bg:#1d1d1d;
+  --pb-hover:rgba(255,255,255,.08); --pb-link:#8fc1f2; --pb-warn-ink:#f3c58a;
+  --pb-warn-bg:#3a2f1c; --pb-warn-line:#7a5a26; --pb-accent-soft:#4f7fb0;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: dark){
+  html.w-theme-system{
+    --pb-panel:#262626; --pb-field:#262626; --pb-ink:#f6f6f8; --pb-mute:#c8c8c8;
+    --pb-line:#333; --pb-line-strong:#5c5c5c; --pb-soft:#333; --pb-bg:#1d1d1d;
+    --pb-hover:rgba(255,255,255,.08); --pb-link:#8fc1f2; --pb-warn-ink:#f3c58a;
+    --pb-warn-bg:#3a2f1c; --pb-warn-line:#7a5a26; --pb-accent-soft:#4f7fb0;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body.pb{background:var(--pb-bg);font-family:var(--pb-font);color:var(--pb-ink)}
+
+/* top bar */
+.pb-bar{position:sticky;top:0;z-index:40;height:var(--pb-bar-h);display:flex;align-items:center;gap:16px;
+  padding:0 18px;background:var(--pb-panel);border-bottom:1px solid var(--pb-line)}
+.pb-back{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;
+  margin-left:-6px;border-radius:8px;color:var(--pb-mute);text-decoration:none}
+.pb-back svg{width:22px;height:22px}
+.pb-back:hover{background:var(--pb-hover);color:var(--pb-ink)}
+.pb-back:focus-visible{outline:2px solid var(--pb-accent);outline-offset:1px}
+.pb-title{display:flex;flex-direction:column;line-height:1.1}
+.pb-kicker{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--pb-accent);font-weight:700}
+.pb-title h1{margin:0;font-size:16px;font-weight:600}
+.pb-devices{margin-left:auto;display:inline-flex;background:var(--pb-soft);border-radius:8px;padding:3px;gap:2px}
+.pb-devices button{border:0;background:transparent;cursor:pointer;color:var(--pb-mute);width:34px;height:30px;border-radius:6px;
+  display:inline-flex;align-items:center;justify-content:center}
+.pb-devices button svg{width:18px;height:18px;display:block}
+.pb-devices button.active{background:var(--pb-panel);color:var(--pb-accent);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* layout: a sticky list on the left, the cards on the right (the page scrolls) */
+body.pb .pb-wrap{display:grid;grid-template-columns:272px minmax(0,1fr);align-items:start;height:auto;
+  background:transparent;border:0;border-radius:0;overflow:visible}
+body.pb .pb-palette{position:sticky;top:var(--pb-bar-h);height:calc(100vh - var(--pb-bar-h))}
+
+/* Rules builder.css keeps to the editor's .pb-root that this page needs too. */
+body.pb .pb-search{width:100%;height:auto;line-height:1.4;color:var(--pb-ink);padding:8px 11px;border:1px solid var(--pb-line);
+  border-radius:8px;font:inherit;font-size:13px;background:var(--pb-soft);margin-bottom:14px}
+body.pb .pb-search:focus{outline:none;border-color:var(--pb-accent);background:var(--pb-field)}
+body.pb.pb-searching [data-fold-body][hidden]{display:block !important}

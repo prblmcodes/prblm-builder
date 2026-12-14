@@ -1,18 +1,32 @@
 /* prblm-builder — the page editor's Content tab (builder.js). Everything is scoped to
-   .pb-root: the builder shares the page with Wagtail's admin. */
+   .pb-root: the builder shares the page with Wagtail's admin.
+   Colours come from Wagtail's own theme variables (light / dark / more contrast, as each
+   user chose in Wagtail), with the light values as fallbacks. The section previews keep the
+   site's own look: .pb-page and the frames stay as the site renders them. */
 .pb-root{
-  --pb-bg:#ececef; --pb-panel:#fff; --pb-line:#e3e3e8; --pb-ink:#1f1f23; --pb-mute:#70707a;
+  --pb-panel:var(--w-color-surface-page,#fff);
+  --pb-field:var(--w-color-surface-field,#fff);
+  --pb-ink:var(--w-color-text-context,#1f1f23);
+  --pb-mute:var(--w-color-text-meta,#70707a);
+  --pb-line:var(--w-color-border-furniture,#e3e3e8);
+  --pb-line-strong:var(--w-color-border-field-default,#b9bcc6);
+  --pb-soft:var(--w-color-surface-field-inactive,#f1f2f6);
+  --pb-bg:#ececef; --pb-bg:color-mix(in srgb,var(--pb-ink) 8%,var(--pb-panel));
+  --pb-hover:rgba(0,0,0,.06); --pb-hover:color-mix(in srgb,var(--pb-ink) 7%,transparent);
+  --pb-warn-bg:#fff7e6; --pb-warn-bg:color-mix(in srgb,#f0a020 14%,var(--pb-panel));
+  --pb-warn-line:#f0c27a; --pb-warn-line:color-mix(in srgb,#f0a020 55%,var(--pb-panel));
   --pb-accent:#2b6cb0; --pb-accent-soft:#8fb6de; --pb-accent-ink:#fff;
   --pb-font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   position:relative;font-family:var(--pb-font);color:var(--pb-ink)
 }
 .pb-root *,.pb-root *::before,.pb-root *::after{box-sizing:border-box}
-.pb-btn{border:1px solid var(--pb-line);background:#fff;color:var(--pb-ink);font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:7px;cursor:pointer}
-.pb-btn:hover{background:#f6f6f8}
+.pb-btn{border:1px solid var(--pb-line);background:var(--pb-panel);color:var(--pb-ink);font:inherit;font-size:13px;font-weight:600;padding:8px 14px;border-radius:7px;cursor:pointer}
+.pb-btn:hover{background:var(--pb-soft)}
 .pb-btn-primary{background:var(--pb-accent);border-color:var(--pb-accent);color:var(--pb-accent-ink)}
 .pb-btn-primary:hover{background:#245b95}
 
-.pb-alert{margin:0 0 12px;padding:12px 16px;border-radius:8px;background:#fdecec;border:1px solid #e8a3a3;color:#7a1010;font-size:14px}
+.pb-alert{margin:0 0 12px;padding:12px 16px;border-radius:8px;background:#fdecec;border:1px solid #e8a3a3;color:#7a1010;font-size:14px;
+  background:color-mix(in srgb,#d02020 12%,var(--pb-panel));border-color:color-mix(in srgb,#d02020 45%,var(--pb-panel));color:var(--pb-ink)}
 .pb-alert[hidden]{display:none}
 
 /* layout: sidebar | divider | canvas, one box as tall as the window; each part scrolls */
@@ -23,7 +37,7 @@
 
 /* draggable divider between the sidebar and the canvas */
 .pb-divider{display:flex;align-items:center;justify-content:center;height:100%;cursor:col-resize;user-select:none;touch-action:none}
-.pb-divider span{display:block;width:3px;height:44px;border-radius:3px;background:#cdd2da;transition:background .12s}
+.pb-divider span{display:block;width:3px;height:44px;border-radius:3px;background:var(--pb-line-strong);transition:background .12s}
 .pb-divider:hover span,.pb-root.pb-dragging .pb-divider span{background:var(--pb-accent)}
 .pb-root.pb-dragging{cursor:col-resize;user-select:none}
 .pb-root.pb-dragging iframe{pointer-events:none}
@@ -43,9 +57,9 @@
 
 /* "Wider preview": hides the sidebar */
 .pb-expand{position:absolute;bottom:14px;right:18px;z-index:45;display:inline-flex;align-items:center;gap:6px;
-  border:1px solid var(--pb-line);background:#fff;color:var(--pb-ink);font:inherit;font-size:12px;
+  border:1px solid var(--pb-line);background:var(--pb-panel);color:var(--pb-ink);font:inherit;font-size:12px;
   font-weight:600;padding:7px 11px;border-radius:8px;cursor:pointer;box-shadow:0 2px 8px rgba(20,20,40,.1)}
-.pb-expand:hover{background:#f6f6f8}
+.pb-expand:hover{background:var(--pb-soft)}
 .pb-expand svg{width:15px;height:15px}
 
 /* ---------- the section editor: a dialog over the dimmed page ----------
@@ -53,23 +67,24 @@
    header (100) and action bar, below its own pop-ups (choosers: 490+), which open on top. */
 .pb-tabs[hidden],.pb-tabpanel[hidden]{display:none}
 html.pb-modal-open{overflow:hidden}
-.pb-modal{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:32px 16px}
+.pb-modal{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px}
 .pb-modal[hidden]{display:none}
 .pb-modal-backdrop{position:absolute;inset:0;background:rgba(15,18,30,.55)}
-.pb-edit{position:relative;display:flex;flex-direction:column;width:760px;max-width:100%;max-height:100%;
+/* 60% of the screen, 720–1100px wide; at most 85% of its height (the fields scroll inside). */
+.pb-edit{position:relative;display:flex;flex-direction:column;width:clamp(720px,60vw,1100px);max-width:100%;max-height:min(85vh,100%);
   background:var(--pb-panel);border-radius:12px;box-shadow:0 24px 60px rgba(10,12,30,.35);outline:none}
 .pb-edit-head{display:flex;align-items:center;gap:12px;padding:16px 20px 14px;border-bottom:1px solid var(--pb-line)}
 .pb-edit-title{flex:1;margin:0;font-size:17px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pb-edit-x{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:none;border:0;border-radius:8px;
   background:transparent;color:var(--pb-mute);cursor:pointer}
 .pb-edit-x svg{flex:none;width:18px !important;height:18px !important;max-width:none}
-.pb-edit-x:hover{background:#f1f2f6;color:var(--pb-ink)}
+.pb-edit-x:hover{background:var(--pb-hover);color:var(--pb-ink)}
 .pb-edit-x:focus-visible,.pb-edit-tabs button:focus-visible{outline:2px solid var(--pb-accent);outline-offset:1px}
-.pb-edit-tabs{display:flex;gap:4px;margin:12px 20px 0;padding:3px;background:#f1f2f6;border-radius:9px;align-self:flex-start}
+.pb-edit-tabs{display:flex;gap:4px;margin:12px 20px 0;padding:3px;background:var(--pb-soft);border-radius:9px;align-self:flex-start}
 .pb-edit-tabs[hidden]{display:none}
 .pb-edit-tabs button{border:0;background:transparent;padding:7px 18px;border-radius:7px;font:inherit;font-size:13px;font-weight:600;
   color:var(--pb-mute);cursor:pointer}
-.pb-edit-tabs button[aria-pressed="true"]{background:#fff;color:var(--pb-ink);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.pb-edit-tabs button[aria-pressed="true"]{background:var(--pb-panel);color:var(--pb-ink);box-shadow:0 1px 3px rgba(15,23,42,.12)}
 .pb-edit-scroll{flex:1;min-height:0;overflow:auto;padding:18px 20px 22px;overscroll-behavior:contain}
 .pb-edit-body[hidden],.pb-edit-settings[hidden]{display:none}
 .pb-edit-foot{display:flex;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid var(--pb-line)}
@@ -85,6 +100,19 @@ html.pb-modal-open{overflow:hidden}
 .pb-edit-body > .w-field__wrapper > .w-field > .w-field__label,
 .pb-edit-body > .w-field__wrapper > .w-field__label{display:none}
 .pb-edit .pb-swatch-select{position:absolute !important;width:1px;height:1px;opacity:0;pointer-events:none}
+/* Wagtail's dashed guide lines: none along the whole section (the dialog is the section);
+   group lines a faint grey, a little stronger for the group under the mouse or holding the
+   focused field (Wagtail colours those in its primary colour). Same specificity as
+   Wagtail's rules plus .pb-edit. */
+.pb-edit{--pb-guide:var(--w-color-border-furniture,#e3e3e8);--pb-guide-strong:var(--w-color-border-field-default,#b9bcc6)}
+.pb-edit .pb-top-child > .w-panel > .w-panel__content,
+.pb-edit .pb-top-child > section > .w-panel__content{background-image:none !important;border-inline-start:0 !important}
+.pb-edit .pb-top-child > .w-panel > .w-panel__content::after,
+.pb-edit .pb-top-child > section > .w-panel__content::after{display:none !important}
+.pb-edit .w-panel--nested .w-panel{--guide-line-color:var(--pb-guide)}
+.pb-edit .w-panel--nested .w-panel:is(:hover,:focus-within){--guide-line-color:var(--pb-guide-strong)}
+.pb-edit .w-panel--nested .w-panel:has(.w-panel:is(:hover,:focus-within)),
+.pb-edit .w-panel--nested .w-panel:is(:hover,:focus-within) .w-panel:not(:hover,:focus-within){--guide-line-color:var(--pb-guide)}
 /* After the dialog closes: the edited section, outlined for a moment. */
 .pb-sec.pb-flash{animation:pb-flash 1.6s ease-out}
 @keyframes pb-flash{0%,35%{box-shadow:inset 0 0 0 3px var(--pb-accent)}100%{box-shadow:inset 0 0 0 3px transparent}}
@@ -97,12 +125,20 @@ html.pb-modal-open{overflow:hidden}
 
 /* ---------- the "Page" tab: the page's own fields ---------- */
 .pb-pagetab > .w-panel{margin-bottom:18px}
+/* Wagtail draws the title as a big headline above the editor; in the Page tab it's a
+   field like the others. */
+.pb-pagetab .w-panel.title .w-field__input input,.pb-pagetab .w-panel.title .w-field__input textarea{
+  font-size:1rem !important;font-weight:400 !important;line-height:1.5 !important;
+  margin:0 !important;width:100% !important;box-sizing:border-box !important;
+  padding:.5rem .75rem !important;min-height:0 !important;height:auto !important;
+  border:1px solid var(--w-color-border-field-default,#b9bcc6) !important;border-radius:.3125rem !important}
 
 /* palette with thumbnails */
-.pb-palette{height:100%;overflow:auto;background:var(--pb-panel);border-right:1px solid var(--pb-line);padding:16px 14px 40px}
+.pb-palette{height:100%;overflow:auto;overflow-x:hidden;background:var(--pb-panel);border-right:1px solid var(--pb-line);padding:16px 14px 40px}
 .pb-palette-title{margin:0 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--pb-mute)}
-.pb-root input.pb-search{width:100%;height:auto;line-height:1.4;color:var(--pb-ink);padding:8px 11px;border:1px solid var(--pb-line);border-radius:8px;font:inherit;font-size:13px;background:#fafafa;margin-bottom:14px}
-.pb-root input.pb-search:focus{outline:none;border-color:var(--pb-accent);background:#fff}
+/* box-sizing: Wagtail's input styles would add the padding to the width (a scrollbar). */
+.pb-root input.pb-search{box-sizing:border-box;width:100%;height:auto;line-height:1.4;color:var(--pb-ink);padding:8px 11px;border:1px solid var(--pb-line);border-radius:8px;font:inherit;font-size:13px;background:var(--pb-soft);margin-bottom:14px}
+.pb-root input.pb-search:focus{outline:none;border-color:var(--pb-accent);background:var(--pb-field)}
 .pb-pgroup{margin-bottom:14px}
 /* foldable groups (fold.js) */
 .pb-fold-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -110,7 +146,7 @@ html.pb-modal-open{overflow:hidden}
 .pb-pgroup .pb-fold-head{margin:0 0 7px}
 .pb-fold{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;
   border:0;border-radius:6px;background:transparent;color:var(--pb-mute);cursor:pointer}
-.pb-fold:hover{background:rgba(0,0,0,.06);color:var(--pb-ink)}
+.pb-fold:hover{background:var(--pb-hover);color:var(--pb-ink)}
 .pb-fold:focus-visible{outline:2px solid var(--pb-accent);outline-offset:1px}
 .pb-fold svg{transition:transform .15s}
 .pb-fold[aria-expanded="false"] svg{transform:rotate(-90deg)}
@@ -119,20 +155,22 @@ html.pb-modal-open{overflow:hidden}
 .pb-pkind-head{margin:4px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--pb-line)}
 .pb-pkind-title{margin:0;font-size:12px;font-weight:700;color:var(--pb-ink)}
 .pb-pgroup-title{margin:0;font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--pb-mute)}
-.pb-pitem{padding:6px;margin-bottom:8px;border:1px solid var(--pb-line);border-radius:9px;background:#fff;cursor:grab;user-select:none}
+.pb-pitem{padding:6px;margin-bottom:8px;border:1px solid var(--pb-line);border-radius:9px;background:var(--pb-panel);cursor:grab;user-select:none}
 .pb-pitem:hover{border-color:var(--pb-accent-soft);box-shadow:0 2px 8px rgba(20,20,40,.07)}
-.pb-thumb{position:relative;width:100%;min-height:40px;overflow:hidden;border-radius:6px;background:#fafafa;border:1px solid #efeff2}
+.pb-thumb{position:relative;width:100%;min-height:40px;overflow:hidden;border-radius:6px;background:var(--pb-soft);border:1px solid var(--pb-line)}
 .pb-thumb-frame{position:absolute;top:0;left:0;width:1280px;border:0;transform-origin:top left;pointer-events:none;background:#fff}
 .pb-pitem-name{display:flex;align-items:center;gap:7px;padding:7px 4px 2px;font-size:13px;font-weight:600}
-.pb-pitem--incomplete{border-color:#e7c46a}
-.pb-pitem-note{display:block;margin:4px 4px 2px;padding:3px 7px;border-radius:5px;background:#fdf3d7;color:#6b4b00;font-size:11.5px;font-weight:600;line-height:1.35}
-.pb-grip{color:#bcbcc4;font-size:11px;letter-spacing:-2px}
+.pb-pitem--incomplete{border-color:var(--pb-warn-line)}
+.pb-pitem-note{display:block;margin:4px 4px 2px;padding:3px 7px;border-radius:5px;background:var(--pb-warn-bg);color:var(--pb-ink);font-size:11.5px;font-weight:600;line-height:1.35}
+.pb-grip{color:var(--pb-line-strong);font-size:11px;letter-spacing:-2px}
 
 /* ---- the page canvas (one continuous page, full width) ---- */
 .pb-stage{height:100%;overflow:auto;padding:20px 20px 80px}
 .pb-page{position:relative;width:100%;background:#fff;border-radius:8px;overflow:hidden;
   box-shadow:0 2px 18px rgba(20,20,40,.1)}
 .pb-sections{position:relative;min-height:60px}
+/* The page area is the site's: its own (light) colours whatever the admin theme. */
+.pb-page{--pb-ink:#1f1f23;--pb-mute:#70707a;color:var(--pb-ink)}
 .pb-chrome{position:relative;line-height:0;background:#fff}
 .pb-chrome-frame{display:block;width:100%;border:0;background:#fff}
 
@@ -143,7 +181,7 @@ html.pb-modal-open{overflow:hidden}
 
 /* "N sections still have demo text — Fill them in" above the page. */
 .pb-fill-hint{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:9px 12px 9px 14px;border-radius:9px;
-  background:#fff7e6;border:1px solid #f0c27a;color:#5c3a00;font-size:13.5px}
+  background:var(--pb-warn-bg);border:1px solid var(--pb-warn-line);color:var(--pb-ink);font-size:13.5px}
 .pb-fill-hint[hidden]{display:none}
 .pb-fill-hint .pb-btn{margin-left:auto;padding:6px 12px}
 
@@ -210,31 +248,31 @@ html.pb-modal-open{overflow:hidden}
 .pb-toast.pb-err{background:#a11}
 
 /* ---------- copy / paste + right-click menu ---------- */
-.pb-menu{position:fixed;z-index:70;min-width:180px;background:#fff;border:1px solid var(--pb-line);border-radius:10px;
+.pb-menu{position:fixed;z-index:70;min-width:180px;background:var(--pb-panel);border:1px solid var(--pb-line);border-radius:10px;
   box-shadow:0 16px 40px rgba(15,23,42,.18);padding:5px;font-size:13px}
 .pb-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:6px;
   font:inherit;color:var(--pb-ink);cursor:pointer}
-.pb-menu button:hover:not([disabled]),.pb-menu button:focus-visible{background:#f1f2f6;outline:none}
-.pb-menu button[disabled]{color:#b3b5bf;cursor:default}
+.pb-menu button:hover:not([disabled]),.pb-menu button:focus-visible{background:var(--pb-soft);outline:none}
+.pb-menu button[disabled]{color:var(--pb-mute);opacity:.55;cursor:default}
 .pb-menu .pb-menu-danger{color:#b4232c}
 .pb-menu-sep{height:1px;background:var(--pb-line);margin:4px 2px}
 
 /* ---------- sidebar tabs + "Page" options ---------- */
 /* Kind filter (All · Built-in · Your site's): pills, unlike the Sections / Page tabs. */
 .pb-kinds{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.pb-kinds button{border:1px solid var(--pb-line);background:#fff;border-radius:999px;padding:4px 11px;
-  font:inherit;font-size:12px;font-weight:600;color:#55555c;cursor:pointer;line-height:1.4}
-.pb-kinds button:hover{border-color:#b9bcc6}
-.pb-kinds button[aria-pressed="true"]{background:var(--pb-ink);border-color:var(--pb-ink);color:#fff}
+.pb-kinds button{border:1px solid var(--pb-line);background:var(--pb-panel);border-radius:999px;padding:4px 11px;
+  font:inherit;font-size:12px;font-weight:600;color:var(--pb-mute);cursor:pointer;line-height:1.4}
+.pb-kinds button:hover{border-color:var(--pb-line-strong)}
+.pb-kinds button[aria-pressed="true"]{background:var(--pb-ink);border-color:var(--pb-ink);color:var(--pb-panel)}
 .pb-kinds.pb-kinds-search button{opacity:.55}
-.pb-tabs{display:flex;gap:4px;margin:0 0 14px;padding:3px;background:#f1f2f6;border-radius:9px}
+.pb-tabs{display:flex;gap:4px;margin:0 0 14px;padding:3px;background:var(--pb-soft);border-radius:9px}
 .pb-tabs [data-tab]{flex:1;border:0;background:transparent;padding:7px 8px;border-radius:7px;font:inherit;font-size:12.5px;
   font-weight:600;color:var(--pb-mute);cursor:pointer}
-.pb-tabs [data-tab][aria-pressed="true"]{background:#fff;color:var(--pb-ink);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.pb-tabs [data-tab][aria-pressed="true"]{background:var(--pb-panel);color:var(--pb-ink);box-shadow:0 1px 3px rgba(15,23,42,.12)}
 .pb-tabs [data-tab]:focus-visible{outline:2px solid var(--pb-accent);outline-offset:1px}
 .pb-opt{margin:0 0 18px}
 .pb-opt-label{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:var(--pb-ink)}
-.pb-opt-select{width:100%;padding:8px 10px;border:1px solid var(--pb-line);border-radius:8px;font:inherit;font-size:13px;background:#fff}
+.pb-opt-select{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid var(--pb-line-strong);border-radius:8px;font:inherit;font-size:13px;background:var(--pb-field);color:var(--pb-ink)}
 .pb-opt-select:focus{outline:2px solid var(--pb-accent);outline-offset:0}
 .pb-opt-help{margin:5px 0 0;font-size:12px;color:var(--pb-mute)}
 .pb-opt-link{display:inline-block;margin-top:5px;font-size:12px;color:var(--pb-accent);text-decoration:none}
@@ -246,14 +284,14 @@ html.pb-modal-open{overflow:hidden}
   font:500 12px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.2);
   white-space:nowrap}
 .pb-tip[hidden]{display:none}
-.pb-opt-info{margin:0;padding:9px 11px;border:1px solid var(--pb-line);border-radius:8px;background:#fafafb;
+.pb-opt-info{margin:0;padding:9px 11px;border:1px solid var(--pb-line);border-radius:8px;background:var(--pb-soft);
   font-size:12.5px;line-height:1.45;color:var(--pb-ink);overflow-wrap:anywhere}
 
 /* ---------- background swatches (⚙ section settings) ---------- */
 .pb-swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:4px 0}
 .pb-swatch{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid var(--pb-line);border-radius:8px;
-  background:#fff;cursor:pointer;font:inherit;font-size:12.5px;text-align:left;color:var(--pb-ink)}
-.pb-swatch:hover{border-color:#b9bcc7}
+  background:var(--pb-field);cursor:pointer;font:inherit;font-size:12.5px;text-align:left;color:var(--pb-ink)}
+.pb-swatch:hover{border-color:var(--pb-line-strong)}
 .pb-swatch[aria-checked="true"]{border-color:var(--pb-accent);box-shadow:0 0 0 2px rgba(43,108,176,.2);font-weight:600}
 .pb-swatch:focus-visible{outline:2px solid var(--pb-accent);outline-offset:1px}
-.pb-swatch-chip{width:16px;height:16px;border-radius:5px;border:1px solid rgba(0,0,0,.15);flex:none}
+.pb-swatch-chip{width:16px;height:16px;border-radius:5px;border:1px solid rgba(127,127,127,.4);flex:none}

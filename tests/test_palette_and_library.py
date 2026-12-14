@@ -210,3 +210,34 @@ class LibrarySourceLineTests(TestCase):
         self.assertEqual((kind, src.pk), ("real", page.pk))
         html = self.client.get(reverse("prblm_builder:demo")).content.decode()
         self.assertIn('Example from: <a href="%s"' % reverse("wagtailadmin_pages:edit", args=[page.pk]), html)
+
+
+@override_settings(STORAGES=STORAGES)
+class LibraryPageThemeTests(TestCase):
+    """The Block library is its own page (no Wagtail admin stylesheet): it loads its own
+    layout and colours, and follows the user's Wagtail theme."""
+
+    def setUp(self):
+        demo.reset_caches()
+        self.user = get_user_model().objects.create_superuser("th", "th@example.com", "pw")
+        self.client.force_login(self.user)
+
+    def test_loads_its_page_styles(self):
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn("prblm_builder/library.css", html)
+        self.assertLess(html.index("prblm_builder/builder.css"), html.index("prblm_builder/library.css"))
+        css = (Path(views.__file__).parent / "static" / "prblm_builder" / "library.css").read_text()
+        for rule in (".pb-bar{", "body.pb .pb-wrap{", "body.pb .pb-search{", "html.w-theme-dark{",
+                     "html.w-theme-system{"):
+            self.assertIn(rule, css)
+        self.assertNotIn("<strong>Layout</strong>", html)
+
+    def test_follows_the_users_wagtail_theme(self):
+        from wagtail.users.models import UserProfile
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn('class="w-theme-system', html)
+        profile = UserProfile.get_for_user(self.user)
+        profile.theme = "dark"
+        profile.save()
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn('class="w-theme-dark', html)

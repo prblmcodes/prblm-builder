@@ -339,3 +339,37 @@ class CopyRecordTests(TestCase):
     def test_edited_copy_is_not(self):
         self.save("c2", "Someone's own words")
         self.assertIsNone(demo.seeded_record("cp"))
+
+
+class BuilderLookTests(TestCase):
+    """CSS the browser checks were made against (Playwright, light + dark, Wagtail 7.0 + 8.1)."""
+
+    def css(self):
+        from pathlib import Path
+        import prblm_builder
+        return (Path(prblm_builder.__file__).parent / "static" / "prblm_builder" / "builder.css").read_text()
+
+    def test_colours_come_from_wagtails_theme(self):
+        css = self.css()
+        root = css[css.index(".pb-root{"):css.index("}", css.index(".pb-root{"))]
+        for token in ("--pb-panel:var(--w-color-surface-page", "--pb-ink:var(--w-color-text-context",
+                      "--pb-line:var(--w-color-border-furniture", "--pb-field:var(--w-color-surface-field"):
+            self.assertIn(token, root)
+        # The page area is the site's: its own light colours in any admin theme.
+        self.assertIn(".pb-page{--pb-ink:#1f1f23", css)
+
+    def test_search_box_does_not_overflow_the_sidebar(self):
+        css = self.css()
+        rule = css[css.index(".pb-root input.pb-search{"):]
+        self.assertIn("box-sizing:border-box", rule[:rule.index("}")])
+        self.assertIn(".pb-palette{height:100%;overflow:auto;overflow-x:hidden", css)
+
+    def test_dialog_size(self):
+        self.assertIn("width:clamp(720px,60vw,1100px)", self.css())
+        self.assertIn("max-height:min(85vh,100%)", self.css())
+
+    def test_page_tab_title_is_a_normal_field_and_guide_lines_are_quiet(self):
+        css = self.css()
+        self.assertIn(".pb-pagetab .w-panel.title .w-field__input input", css)
+        self.assertIn(".pb-edit .w-panel--nested .w-panel:is(:hover,:focus-within){--guide-line-color:var(--pb-guide-strong)}", css)
+        self.assertIn(".pb-edit .pb-top-child > .w-panel > .w-panel__content,", css)
