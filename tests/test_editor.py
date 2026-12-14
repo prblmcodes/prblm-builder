@@ -367,6 +367,10 @@ class BuilderLookTests(TestCase):
     def test_dialog_size(self):
         self.assertIn("width:clamp(720px,60vw,1100px)", self.css())
         self.assertIn("max-height:min(85vh,100%)", self.css())
+        # Fields fill the dialog (Wagtail caps them at its 840px form width), with room on
+        # the right for Wagtail's comment buttons only where there are any.
+        self.assertIn(".pb-edit .w-field__wrapper,.pb-edit .w-panel,.pb-edit .w-panel__content,.pb-edit .w-form-width{max-width:none !important}", self.css())
+        self.assertIn(".pb-edit-scroll:has(.w-field__comment-button){padding-inline-end:32px}", self.css())
 
     def test_page_tab_title_is_a_normal_field_and_guide_lines_are_quiet(self):
         css = self.css()

@@ -14,7 +14,8 @@ needed — see [1.x → 2.0](docs/UPGRADING.md#notes-per-version).
 - **Two columns for every block** in that dialog, at every level: short fields two per
   row; rich text, text areas, lists and groups full width; an unpaired field full width.
   No setting needed (`PRBLM_BUILDER_SITE_BLOCK_COLUMNS` still covers the rest of the admin).
-- The dialog is 60% of the screen wide (720–1100px) and at most 85% tall. Wagtail's dashed
+- The dialog is 60% of the screen wide (720–1100px) and at most 85% tall, and its fields
+  use its full width (Wagtail's 840px form width doesn't apply there). Wagtail's dashed
   guide lines are quieter in it: none along the whole section, faint grey for groups, a
   little stronger for the group being edited.
 - **Light and dark:** the builder (sidebar, canvas background, dialog, menus) takes its

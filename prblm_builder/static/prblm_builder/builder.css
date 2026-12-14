@@ -295,3 +295,8 @@ html.pb-modal-open{overflow:hidden}
 .pb-swatch[aria-checked="true"]{border-color:var(--pb-accent);box-shadow:0 0 0 2px rgba(43,108,176,.2);font-weight:600}
 .pb-swatch:focus-visible{outline:2px solid var(--pb-accent);outline-offset:1px}
 .pb-swatch-chip{width:16px;height:16px;border-radius:5px;border:1px solid rgba(127,127,127,.4);flex:none}
+/* Wagtail caps fields at its form width (840px); in the dialog they fill its width. */
+.pb-edit .w-field__wrapper,.pb-edit .w-panel,.pb-edit .w-panel__content,.pb-edit .w-form-width{max-width:none !important}
+/* Wagtail's comment button sits 2rem outside a field's right edge (shown on hover / focus):
+   on pages with comments the right margin makes room for it. */
+.pb-edit-scroll:has(.w-field__comment-button){padding-inline-end:32px}
