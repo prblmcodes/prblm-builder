@@ -7,7 +7,7 @@
 ``{% prblm_header %}`` / ``{% prblm_footer %}``  the page's header / footer (site default)
 """
 import re
-from importlib import metadata
+from prblm_builder import __version__
 
 from django import template
 from django.templatetags.static import static
@@ -19,10 +19,7 @@ from .. import theme as theme_mod
 
 register = template.Library()
 
-try:
-    VERSION = metadata.version("prblm-builder")
-except metadata.PackageNotFoundError:  # pragma: no cover - running from a checkout
-    VERSION = "dev"
+VERSION = __version__
 
 
 @register.simple_tag(takes_context=True)

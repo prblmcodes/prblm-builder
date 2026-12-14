@@ -15,6 +15,10 @@ built-in blocks as of 0.11, with a promise of what stays working through 1.x.
   instead of losing layout changes silently. The canvas only ever writes into that form
   (it used to fall back to any form on the page). The cosmetic admin tweaks (full-width
   canvas, Block library link) warn in the browser console when Wagtail's classes are missing.
+- The plugin and Wagtail versions ("prblm-builder 1.0.0 · Wagtail 8.1.1") at the foot of the
+  Layout sidebar and in the Block library header — handy when reporting a problem. The
+  code reads its version from `prblm_builder.__version__` (an editable install's package
+  metadata can be out of date).
 - Python 3.15 (tested in CI; Wagtail's own `os.path.commonprefix` deprecation is ignored there).
 - Package marked *Production/Stable*.
 
