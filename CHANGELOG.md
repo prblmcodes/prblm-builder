@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 — unreleased
+## 1.0.0 — 2026-12-14
 
 The first stable release: the Layout tab, demo content, previews, Block library and
 built-in blocks as of 0.11, with a promise of what stays working through 1.x.
