@@ -26,7 +26,7 @@ class SaveFlowTests(TestCase):
         r = self.client.get(self.add_url)
         self.assertContains(r, "prblm-save-banner")
         self.assertContains(r, "data-pb-save-now")
-        self.assertContains(r, f'data-placeholder-title="Untitled page {Page.objects.count() + 1}"')
+        self.assertContains(r, 'data-placeholder-title="Untitled page 1"')
         self.assertNotContains(r, 'id="pb-restore"')
 
     def _post(self, title):

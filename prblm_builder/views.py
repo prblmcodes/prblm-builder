@@ -5,6 +5,7 @@ content is edited in Wagtail's normal editor. Existing blocks keep their stored 
 across a reorder; newly added blocks are seeded with demo content.
 """
 import json
+import logging
 import re
 
 from django.apps import apps as django_apps
@@ -19,6 +20,8 @@ from wagtail.models import Page
 from . import chrome
 from . import previews, registry
 from . import settings as cfg
+
+logger = logging.getLogger("prblm_builder")
 
 
 # ----------------------------------------------------------------- helpers
@@ -145,10 +148,26 @@ def _palette(stream_block, site=None):
         kkey = registry.KIND_KEYS[kind]
         out.append({"kind": kind, "key": kkey, "short": registry.KIND_SHORT[kind], "groups": [
             {"group": g, "key": f"{kkey}:{slugify(g)}",
-             "blocks": [{"type": n, "label": lbl, "description": registry.block_description(b)}
+             "blocks": [{"type": n, "label": lbl, "description": registry.block_description(b),
+                         "incomplete": _new_section_problem(n, b)}
                         for (n, b, lbl) in items]}
             for g, items in groups]})
     return out
+
+
+def _new_section_problem(name, block):
+    """Why a new section of ``block`` can't be filled in with valid demo content (e.g. a
+    required snippet the site has none of) — shown on its palette card — or ``""``.
+    Built-in blocks always can."""
+    from . import demo as demo_mod
+    if registry.is_builtin(block):
+        return ""
+    try:
+        value = demo_mod.build(block, name)[0]
+    except Exception as exc:
+        logger.warning("prblm-builder: no demo content for block %r", name, exc_info=True)
+        return type(exc).__name__
+    return demo_mod.problem(block, value) or ""
 
 
 def _render_block(block, value, request, page=None):
@@ -166,8 +185,12 @@ def _render_block_safe(block, value, request, page=None):
     try:
         return _render_block(block, value, request, page)
     except Exception as exc:
+        from django.utils.html import escape
+        logger.warning("prblm-builder: couldn't render a preview of %s", type(block).__name__, exc_info=True)
+        detail = str(exc).strip()[:200]
         return (f'<div style="padding:24px;font-family:sans-serif;color:#7a1010;'
-                f'background:#fdecec">Preview unavailable: {type(exc).__name__}</div>')
+                f'background:#fdecec">Preview unavailable: {escape(type(exc).__name__)}'
+                f'{": " + escape(detail) if detail else ""}</div>')
 
 
 _VISIBLE_TAGS = re.compile(r"<(img|picture|svg|video|iframe|canvas|object|embed|hr)\b", re.I)
@@ -199,7 +222,9 @@ def _preview_problem(block_name, block, request):
         value, src_page = _demo_value(block_name, block, trim=False)
         html = _render_block(block, previews.trim_for_demo(block, value), request, src_page)
     except Exception as exc:
-        return f"Error while rendering ({type(exc).__name__})"
+        logger.warning("prblm-builder: couldn't preview block %r", block_name, exc_info=True)
+        detail = str(exc).strip()[:200]
+        return f"Error while rendering ({type(exc).__name__}{': ' + detail if detail else ''})"
     if _is_blank(html):
         return "Shows no text or images with demo content"
     from . import demo
@@ -223,6 +248,7 @@ def _page_options(request, page=None, model=None):
         try:
             out.extend(fn(request, page, model) or [])
         except Exception:
+            logger.warning("prblm-builder: a %s hook failed", PAGE_OPTIONS_HOOK, exc_info=True)
             continue
     # Header / footer that nothing lets the editor choose (the site's own page types):
     # explain where they come from instead of leaving editors looking for an option.

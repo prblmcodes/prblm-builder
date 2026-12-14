@@ -19,6 +19,25 @@ from django.urls import reverse
 from wagtail.admin.panels import Panel
 
 
+def placeholder_title():
+    """ "Untitled page N" with an N no page uses yet (in its title or its slug), so the
+    placeholder never repeats an existing page's title — or its slug, which must be
+    unique among the page's siblings."""
+    import re
+
+    from wagtail.models import Page
+    used = [0]
+    for title in Page.objects.filter(title__startswith="Untitled page").values_list("title", flat=True):
+        match = re.fullmatch(r"Untitled page (\d+)", (title or "").strip())
+        if match:
+            used.append(int(match.group(1)))
+    for slug in Page.objects.filter(slug__startswith="untitled-page-").values_list("slug", flat=True):
+        match = re.fullmatch(r"untitled-page-(\d+)", slug or "")
+        if match:
+            used.append(int(match.group(1)))
+    return f"Untitled page {max(used) + 1}"
+
+
 class LayoutBuilderPanel(Panel):
     class BoundPanel(Panel.BoundPanel):
         template_name = "prblm_builder/layout_panel.html"
@@ -31,8 +50,7 @@ class LayoutBuilderPanel(Panel):
             from . import registry
             ctx["field_name"] = registry.target_field_name(type(self.instance)) or ""
             # Title used by "Save draft now" when the editor hasn't typed one yet.
-            from wagtail.models import Page
-            ctx["placeholder_title"] = f"Untitled page {Page.objects.count() + 1}"
+            ctx["placeholder_title"] = placeholder_title()
             # The form came back with errors (e.g. empty title): hand the submitted
             # arrangement back to the canvas so it isn't lost.
             form = getattr(self, "form", None)

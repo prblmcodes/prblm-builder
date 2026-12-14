@@ -239,8 +239,11 @@ them too:
 
 - **`preview_value`** is the first choice for the Block library, the sidebar thumbnails
   and the starting content of a newly added section. It may leave fields out — they're
-  filled from the rest of the chain below. **Leave images out**: image IDs differ between
-  databases, so a portable `preview_value` can't name one; the plugin picks a fitting image.
+  filled from the rest of the chain below. A field it *gives* is used as given, **even
+  empty** (`""` / `None`): write `"suffix": ""` to keep an optional field empty. **Leave
+  images out**: image IDs differ between databases, so a portable `preview_value` can't
+  name one; the plugin picks a fitting image. A block that overrides
+  **`get_preview_value()`** instead is used the same way.
 - **`description`** shows under the block's name in the Block library and as a tooltip in
   the Layout sidebar (and is searchable). The built-in blocks have descriptions.
 
@@ -249,16 +252,19 @@ them too:
 Every field of a new section (and of the previews) is filled by the first of these that
 has something:
 
-1. **The block's `preview_value`** — what the developer chose; it may be partial.
+1. **The block's `preview_value`** (or its own `get_preview_value()`) — what the
+   developer chose; it may be partial.
 2. **Real content of the same block** — the fullest use of the same block class on a
    **published** page (the one with the most filled fields, then images, then length) (whatever it's called on that page type). Only sections someone
    actually edited, never the plugin's own untouched demo sections, and only content that
-   passes the block's validation. Fields that section left empty fall through.
+   passes the block's validation. Fields that section left empty **stay empty** (empty is
+   a valid choice for an optional field), and its images are used as they are.
    Drafts are never used — they may be unfinished or not meant to be seen yet. As soon as
    a page is published, unpublished or deleted, previews and new sections use the new best
    published content (or fall back to steps 3–4); nothing is re-read while nothing changes.
    Sections already on pages never change.
-3. **The field's own `default`** (e.g. a `ChoiceBlock`'s default).
+3. **The field's own `default`** (e.g. a `ChoiceBlock`'s default; a `ListBlock` with
+   `default=[]` starts with no items).
 4. **Generated content**, neutral and obviously placeholder:
    - text from the field's label or help text, sized to the field: "Section heading" for
      a heading, a sentence for a `TextBlock`, a short paragraph for rich text (two for
@@ -268,14 +274,24 @@ has something:
      taking turns in lists, else a labelled placeholder of the right shape;
    - links: one consistent link — the type and only its field — to a real page, else `/`.
      Works for any link block whose dropdown names its fields (the built-in one,
-     wagtail-link-block…);
+     wagtail-link-block…), and for link blocks without a dropdown — separate optional
+     `page` / `document` / `url` / `relative`… fields of which one is filled in;
+   - images: also for Wagtail's `ImageBlock` (an image with alt text — the image's own
+     default alt text, else its title);
    - lists: 3 items, or `min_num` if more, never above `max_num`;
-   - documents: optional ones stay empty; snippet and page choosers get an existing one;
+   - documents: optional ones stay empty; snippet and page choosers get an existing one
+     (a list of them takes different ones — fewer items when the site has fewer, none
+     when it has none);
+   - tables (`TableBlock`): a small 3 × 3 table with a header row;
    - fields with a required pattern (`RegexBlock`, validators): the first of `/`, `/page/`,
      `https://example.com/`, `example`, `123`, `#section`… that passes.
 
 Finally the whole value is checked with the block's own `clean()`; a field that fails falls
-back a step, so a new section can always be saved.
+back a step. A block whose demo content still can't pass (e.g. a required snippet the site
+has none of yet) is marked **"Needs your content before publishing"** in the Layout sidebar.
+You can still add it: Save/Publish checks the arranged sections like Wagtail checks the
+Content tab and names the section and field that need filling in (on newer Wagtail a draft
+may leave required fields empty, as in the Content tab).
 
 ## 5. Section settings (⚙)
 
@@ -779,7 +795,9 @@ Good to know:
   (`PRBLM_BUILDER_FIELD_NAMES`, default `body`). Models, templates and static files are
   found the normal Django/Wagtail way, so no paths need configuring.
 - **Auto-attach.** On startup it adds the Layout tab to each enabled page model's editor
-  and wraps its form, so your models need no code changes.
+  and wraps its form, so your models need no code changes. A page type that inherits from
+  another enabled page type gets its own editor, with its own fields. Anything that fails
+  (a page type, a hook, a preview) is logged to the `prblm_builder` logger.
 - **Ride-along save.** The Layout tab writes the arrangement into hidden fields on the
   edit form; on Save/Publish the form rebuilds the StreamField in that order. Existing
   blocks keep their content; new ones get demo content; duplicates copy their source.

@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from django.templatetags.static import static
 from wagtail import blocks
 from wagtail.documents.blocks import DocumentChooserBlock
-from wagtail.images.blocks import ImageChooserBlock
+from wagtail.images.blocks import ImageBlock, ImageChooserBlock
 
 from . import settings as cfg
 
@@ -367,6 +367,8 @@ def _trim_text(s, is_html):
 
 
 def _trim_walk(block, value):
+    if isinstance(block, ImageBlock):       # a StructBlock whose value is an Image
+        return value
     if isinstance(block, blocks.StructBlock):
         out = {}
         for cname, child in block.child_blocks.items():

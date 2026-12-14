@@ -38,6 +38,9 @@ can't be previewed are listed at the bottom with the reason — and check the
 | The Content tab shows old sections for a moment after changing the layout | Fixed in 0.10.0: it shows "Loading the new sections…" until the editor reloads. |
 | Sections added or deleted in the Content tab don't show in the Layout tab | Fixed in 0.10.0. On Wagtail 7.0 (no auto-save) save the page first — the bar on the Layout tab offers **Save draft now**. |
 | `/admin/page-builder/page/<id>/` opens the page editor | Expected since 0.9.0: the separate full-screen builder was removed — use the **Layout** tab. |
+| "Section N (…): … — the plugin couldn't fill in this new section" when saving | A section added in the Layout tab whose demo content fails one of the block's rules (often a required snippet chooser and no snippets yet). The section is named; remove it, or save a draft and complete it on the Content tab (Wagtail 7.0 checks drafts fully — add it from the Content tab instead). Before 0.11 such sections were saved invalid and the Content tab refused the page later. |
+| A sidebar card says "Needs your content before publishing" | Its demo content can't pass the block's validation (the tooltip names the field). Add it and fill that field in, or give the block a `preview_value` / create the missing snippet. |
+| A child page type lost its own fields (only the parent's show) | Fixed in 0.11.0: the Layout tab made for a parent page type was handed down to its child types. Upgrade, then drop any `PRBLM_BUILDER_PAGE_MODELS` workaround if you added one for this. |
 | Paste is greyed out in the right-click menu | Copy a section first — copy & paste work within the same page. |
 | Wagtail's preview doesn't seem to show a new section | It was added where you dropped it — scroll the preview. On a long page it's often below the visible part. |
 
@@ -87,6 +90,8 @@ can't be previewed are listed at the bottom with the reason — and check the
 | A block is listed under "Couldn't preview … doesn't pass the block's validation" | Even with the gaps filled, its demo content fails one of its own rules (the field is named). Usually a required field the plugin can't fill (e.g. a required image with placeholders off). |
 | A "Not edited yet" section shows generic text though the block is used on my site now | Expected — a section is filled once, when added. Edit it in the Content tab (or remove it and add it again to get today's best content). |
 | A block always shows under "Couldn't preview: … This field is required" | A field with a pattern no common value fits — give the block a `preview_value`. |
+| "Preview unavailable: …" or a block under "Couldn't preview: Error while rendering" | The block's template raised an error (its type and message are shown). The full traceback is logged to the `prblm_builder` logger (warning level) — make sure your `LOGGING` shows it. |
+| A link block without a "link type" dropdown, `ImageBlock` images, empty optional fields filled with text ("Bef 40 Afte"), `get_preview_value()` ignored, `TableBlock` under "Couldn't preview" | Fixed in 0.11.0. Upgrade. |
 | `PRBLM_BUILDER_PLACEHOLDER_IMAGES` does nothing | Expected when your image library has images — it only applies to an empty library. |
 
 ## Built-in blocks

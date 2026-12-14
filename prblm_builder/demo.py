@@ -24,7 +24,7 @@ from django.core.exceptions import ValidationError
 from django.utils.html import strip_tags
 from wagtail import blocks
 from wagtail.documents.blocks import DocumentChooserBlock
-from wagtail.images.blocks import ImageChooserBlock
+from wagtail.images.blocks import ImageBlock, ImageChooserBlock
 
 from . import settings as cfg
 
@@ -39,7 +39,7 @@ PHONE_FIELDS = {"phone", "tel", "telephone", "phone_number"}
 EMAIL_FIELDS = {"email", "email_address"}
 # Fields of a link-like StructBlock that hold its destination (one per link type).
 DESTINATION_FIELDS = {"page", "url", "custom_url", "external_url", "link", "href", "anchor",
-                      "document", "file", "doc", "email", "phone", "tel"}
+                      "document", "file", "doc", "email", "phone", "tel", "relative", "relative_url"}
 HEADING_WORDS = ("heading", "title", "headline", "subtitle", "subheading", "label", "name", "kicker",
                  "eyebrow", "caption", "tagline")
 BODY_WORDS = ("body", "content", "rich_text", "richtext", "article", "main_text")
@@ -78,13 +78,18 @@ def _all_blank(value):
     return _is_empty(value)
 
 
-def _get(value, key):
+def _get(value, key, keep_empty=False):
+    """``value[key]``, or MISSING when it isn't there. An empty value counts as missing
+    unless ``keep_empty``: a field that a preview value or a real section gives — even
+    empty — is used as given (empty is a deliberate choice for an optional field)."""
     if value is MISSING or value is None:
         return MISSING
     try:
         got = value[key] if hasattr(value, "__getitem__") and not isinstance(value, str) else MISSING
     except (KeyError, IndexError, TypeError):
         return MISSING
+    if keep_empty:
+        return got
     return MISSING if _is_empty(got) else got
 
 
@@ -320,7 +325,7 @@ def _gen_destination(field_block, field_name):
     if key == "page":
         page = _page_for(field_block)
         return page if page is not None else MISSING
-    if key in ("url", "custom_url", "external_url", "link", "href"):
+    if key in ("url", "custom_url", "external_url", "link", "href", "relative", "relative_url"):
         return "/"
     if key in ("anchor",):
         return "top"
@@ -499,8 +504,12 @@ def _default(block):
     if isinstance(block, (blocks.StructBlock, blocks.StreamBlock)):
         return MISSING                        # handled field by field
     if isinstance(block, blocks.ListBlock):
-        # Only a default the developer set: Wagtail makes one up itself (an item full of
+        # Only a default the developer set — also an empty one (``default=[]``: "start
+        # with no items"). Without one, Wagtail makes one up itself (an item full of
         # empty fields).
+        has_default = getattr(block, "_has_default", None)
+        if has_default is not None:
+            return value if has_default else MISSING
         return MISSING if _all_blank(value) else value
     return MISSING if _is_empty(value) else value
 
@@ -511,15 +520,24 @@ def generate(block, name, ctx):
     required = getattr(block, "required", False) or getattr(getattr(block, "field", None), "required", False)
     if isinstance(block, ImageChooserBlock):
         return _image_for(block, name, seed, ctx.get("index"))
+    if isinstance(block, ImageBlock):
+        return _with_alt_text(_image_for(block, name, seed, ctx.get("index")))
     if isinstance(block, DocumentChooserBlock):
         return _document_for(block, required=required)
     if isinstance(block, blocks.PageChooserBlock):
         return _page_for(block)
     if isinstance(block, blocks.ChooserBlock):
+        # Snippets and other choosers: list items take the next object in turn, so they
+        # don't all repeat the first (a list drops the repeats); ``None`` when there's none.
         try:
-            return block.model_class.objects.first()
+            qs = block.model_class.objects.order_by("pk")
+            index = ctx.get("index") or 0
+            return qs[index:index + 1].first() or qs.first()
         except Exception:
             return None
+    table = _table_value(block)
+    if table is not MISSING:
+        return table
     if isinstance(block, blocks.ChoiceBlock):
         choices = [c[0] for c in (block.field.choices or []) if c[0] not in ("", None)]
         return choices[0] if choices else None
@@ -566,27 +584,46 @@ def _pick(block, name, preview, real, ctx, depth=0):
     """The value for one block/field: preview → real → default → generated."""
     if depth > 8:
         return None
+    if isinstance(block, ImageBlock):
+        # A StructBlock whose value is an Image (with its alt text), not a dict: taken
+        # whole, like an image chooser.
+        for source in (preview, real):
+            image = _as_image(block, source)
+            if image is not None:
+                return image
+        return generate(block, name, ctx)
     if isinstance(block, blocks.StructBlock):
         return _pick_struct(block, name, preview, real, ctx, depth)
     if isinstance(block, blocks.ListBlock):
         if preview is not MISSING:
-            return list(preview)
+            return list(preview or [])
         child = block.child_block
         if real is not MISSING:
             return [_pick(child, name, MISSING, _item(v), dict(ctx, seed=f"{ctx.get('seed', '')}.{i}"), depth + 1)
-                    for i, v in enumerate(real)]
+                    for i, v in enumerate(real or [])]
         default = _default(block)
         if default is not MISSING:          # the developer's items, gaps filled
             return [_pick(child, name, _item(v), MISSING, dict(ctx, index=i, seed=f"{ctx.get('seed', '')}.{i}"),
                           depth + 1) for i, v in enumerate(default)]
-        return [_pick(child, name, MISSING, MISSING,
-                      dict(ctx, index=i, seed=f"{ctx.get('seed', '')}.{i}"), depth + 1)
-                for i in range(_list_count(block))]
+        items = [_pick(child, name, MISSING, MISSING,
+                       dict(ctx, index=i, seed=f"{ctx.get('seed', '')}.{i}"), depth + 1)
+                 for i in range(_list_count(block))]
+        if isinstance(child, blocks.ChooserBlock) and not isinstance(child, ImageChooserBlock):
+            # A list of snippets / pages / documents: no empty picks, no repeats (fewer
+            # items when the site has fewer objects — none when it has none).
+            seen, unique = set(), []
+            for item in items:
+                key = getattr(item, "pk", None)
+                if item is not None and key not in seen:
+                    seen.add(key)
+                    unique.append(item)
+            items = unique
+        return items
     if isinstance(block, blocks.StreamBlock):
         if preview is not MISSING:
-            return preview
+            return preview or []
         if real is not MISSING:
-            return real
+            return real or []
         min_num = getattr(block.meta, "min_num", None) or 0
         kinds = list(block.child_blocks.items())[: max(min_num, 2)]
         return [(cn, _pick(c, cn, MISSING, MISSING, dict(ctx, seed=f"{ctx.get('seed', '')}.{cn}"), depth + 1))
@@ -614,17 +651,100 @@ def _pick_struct(block, name, preview, real, ctx, depth):
         choice_name, mapping = link
         link_fields = {choice_name, *mapping.values()}
         out.update(_pick_link(block, choice_name, mapping, preview, real))
+    else:
+        bare = _bare_link_fields(block)
+        if bare:
+            link_fields = set(bare)
+            out.update(_pick_bare_link(block, bare, preview, real))
+    is_link = bool(link_fields)
     for cname, child in block.child_blocks.items():
         if cname in link_fields:
             continue
         sub = dict(ctx, seed=f"{ctx.get('seed', '')}.{cname}")
-        if link is not None:
+        if is_link:
             sub["link"] = True
             sub["button"] = _has(name, ("button", "cta", "action"))
         else:
             sub.pop("link", None)
-        out[cname] = _pick(child, cname, _get(preview, cname), _get(real, cname), sub, depth + 1)
+        # A field the preview value or the real section gives is used as given, even
+        # empty; only fields they leave out are filled from the default / generated.
+        out[cname] = _pick(child, cname, _get(preview, cname, keep_empty=True),
+                           _get(real, cname, keep_empty=True), sub, depth + 1)
     return out
+
+
+def _bare_link_fields(block):
+    """The destination fields of a link-like StructBlock *without* a "link type" dropdown
+    — separate optional fields (page, document, URL, relative path…) of which a link uses
+    one. ``[]`` for other structs. Needs a page or document chooser among them, so a
+    contact card with a website and an email isn't taken for a link."""
+    if not isinstance(block, blocks.StructBlock):
+        return []
+    fields = [cname for cname, child in block.child_blocks.items()
+              if cname in DESTINATION_FIELDS and not getattr(child, "required", False)]
+    choosers = [f for f in fields
+                if isinstance(block.child_blocks[f], (blocks.PageChooserBlock, DocumentChooserBlock))]
+    return fields if len(fields) >= 2 and choosers else []
+
+
+def _pick_bare_link(block, fields, preview, real):
+    """One destination for a link without a dropdown: the ones the preview value / real
+    section fill in (as given), else one generated (a page first)."""
+    empty = {f: None if isinstance(block.child_blocks[f], blocks.ChooserBlock) else "" for f in fields}
+    for source in (preview, real):
+        given = {f: _get(source, f) for f in fields}
+        given = {f: v for f, v in given.items() if v is not MISSING}
+        if given:
+            return {**empty, **given}
+    preferred = ["page", "url", "relative", "relative_url", "custom_url", "external_url", "anchor",
+                 "email", "phone", "document", "file"]
+    for f in [c for c in preferred if c in fields] + [c for c in fields if c not in preferred]:
+        value = _gen_destination(block.child_blocks[f], f)
+        if value is not MISSING:
+            return {**empty, f: value}
+    return empty
+
+
+def _as_image(block, value):
+    """An ImageBlock value (an Image with alt text) from a preview / real value — an
+    Image, ``{"image", "alt_text", "decorative"}`` or an image id — or ``None``."""
+    if value is MISSING or value is None:
+        return None
+    try:
+        if isinstance(value, int):
+            return block.to_python(value)
+        image = block.normalize(value)
+    except Exception:
+        return None
+    if image is not None and getattr(image, "contextual_alt_text", None) is None \
+            and not getattr(image, "decorative", False):
+        _with_alt_text(image)
+    return image
+
+
+def _with_alt_text(image):
+    """``image`` with alt text set (its own default alt text, else its title), as an
+    ImageBlock value must have."""
+    if image is not None:
+        image.contextual_alt_text = getattr(image, "default_alt_text", None) or image.title
+        image.decorative = False
+    return image
+
+
+def _table_value(block):
+    """A small labelled table for Wagtail's ``TableBlock`` (it has no default), or MISSING
+    for other blocks."""
+    try:
+        from wagtail.contrib.table_block.blocks import TableBlock
+    except Exception:
+        return MISSING
+    if not isinstance(block, TableBlock):
+        return MISSING
+    columns = 3
+    header = [f"Column {i}" for i in range(1, columns + 1)]
+    rows = [[f"Row {r}, value {c}" for c in range(1, columns + 1)] for r in range(1, 4)]
+    return {"data": [header, *rows], "table_header_choice": "row", "first_row_is_table_header": True,
+            "first_col_is_header": False, "table_caption": "", "cell": [], "mergeCells": []}
 
 
 def _pick_link(block, choice_name, mapping, preview, real):
@@ -662,6 +782,15 @@ def _repair(block, name, value, error, stage, ctx):
     content, stage 1 → empty, stage 2 → also reset a failing struct's dropdowns (in link
     blocks the dropdown decides which field is required)."""
     errs = getattr(_first_error(error), "block_errors", None)
+    if isinstance(block, ImageBlock):          # its value is an Image, not a dict
+        if stage == 0:
+            try:
+                value = generate(block, name, ctx)
+                block.clean(value)
+                return value
+            except Exception:
+                pass
+        return block.normalize(block.get_default())
     try:
         if isinstance(block, blocks.StructBlock) and isinstance(errs, dict) and errs:
             out = dict(value)
@@ -736,18 +865,24 @@ def problem(block, value):
         block.clean(value)
         return None
     except ValidationError as exc:
-        path, err = [], exc
-        while True:
-            errs = getattr(_first_error(err), "block_errors", None)
-            if not isinstance(errs, dict) or not errs:
-                break
-            key, err = next(iter(errs.items()))
-            path.append(str(key))
-        first = _first_error(err)
-        message = "; ".join(getattr(first, "messages", None) or [str(first)])
-        return f"{'.'.join(path) or 'value'}: {message}"
+        return describe_error(exc)
     except Exception as exc:
         return type(exc).__name__
+
+
+def describe_error(err):
+    """A block ``ValidationError`` as ``"field.0.subfield: message"`` (its first error,
+    followed down to the failing field)."""
+    path = []
+    while True:
+        errs = getattr(_first_error(err), "block_errors", None)
+        if not isinstance(errs, dict) or not errs:
+            break
+        key, err = next(iter(errs.items()))
+        path.append(str(key))
+    first = _first_error(err)
+    message = "; ".join(getattr(first, "messages", None) or [str(first)])
+    return f"{'.'.join(path) or 'value'}: {message}"
 
 
 # --------------------------------------------------------------------------- real content
@@ -914,8 +1049,21 @@ def usage(name, block, site=None):
 
 # --------------------------------------------------------------------------- entry point
 def preview_value_raw(block):
-    """The block's ``preview_value`` as the developer wrote it (may be partial), or MISSING."""
+    """The block's ``preview_value`` as the developer wrote it (may be partial) — or what
+    its own ``get_preview_value()`` returns when the block overrides that method — or
+    MISSING."""
+    if type(block).get_preview_value is not blocks.Block.get_preview_value:
+        try:
+            value = block.get_preview_value()
+        except Exception:
+            value = None
+        return MISSING if value is None else value
     value = getattr(block.meta, "preview_value", None)
+    if callable(value):
+        try:
+            value = value()
+        except Exception:
+            value = None
     return MISSING if value is None else value
 
 

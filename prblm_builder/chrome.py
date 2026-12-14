@@ -8,8 +8,12 @@ Resolution order for a page (``kind`` is "header" or "footer"):
 2. The site's own template: ``PRBLM_BUILDER_HEADER_TEMPLATE`` / ``_FOOTER_TEMPLATE``.
 3. ``prblm_builder_chrome`` hooks — a fallback (the blocks app's site-default header/footer).
 """
+import logging
+
 from django.template.loader import render_to_string
 from wagtail import hooks
+
+logger = logging.getLogger("prblm_builder")
 
 
 PAGE_HOOK = "prblm_builder_chrome_for_page"
@@ -37,6 +41,7 @@ def html(kind, request, page=None, model=None):
         try:
             result = fn(kind, request, page, model)
         except Exception:
+            logger.warning("prblm-builder: a %s hook failed", PAGE_HOOK, exc_info=True)
             result = None
         if result is not None:
             return result
@@ -47,6 +52,7 @@ def html(kind, request, page=None, model=None):
         try:
             result = fn(kind, request, page)
         except Exception:
+            logger.warning("prblm-builder: a %s hook failed", DEFAULT_HOOK, exc_info=True)
             result = ""
         if result:
             return result
@@ -72,6 +78,7 @@ def source(kind, request, page=None, model=None):
         try:
             result = fn(kind, request, page, model)
         except Exception:
+            logger.warning("prblm-builder: a %s hook failed", PAGE_HOOK, exc_info=True)
             result = None
         if result is not None:
             return "page", not _blank(result)
@@ -82,6 +89,7 @@ def source(kind, request, page=None, model=None):
         try:
             result = fn(kind, request, page)
         except Exception:
+            logger.warning("prblm-builder: a %s hook failed", DEFAULT_HOOK, exc_info=True)
             result = ""
         if result and not _blank(result):
             return "default", None

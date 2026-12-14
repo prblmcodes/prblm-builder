@@ -12,6 +12,17 @@ reinstalling Wagtail and Django too.
 
 What changed in each version: [CHANGELOG.md](../CHANGELOG.md). Notes per version:
 
+**0.10 → 0.11**
+- No migrations, no setting changes — install and restart.
+- New sections are validated on Save / Publish: a block the plugin can't fill in (marked
+  "Needs your content before publishing" in the sidebar) gives a form error naming the
+  section instead of being saved invalid.
+- Demo content keeps fields that `preview_value` or real content leave empty; check the
+  Block library once — some previews show less placeholder text now.
+- Workarounds you can drop: a `PRBLM_BUILDER_PAGE_MODELS` list added only to stop child
+  page types losing their fields; a `preview_value` added only to stop optional fields
+  being filled.
+
 **0.9 → 0.10**
 - No migrations, no setting changes — install and restart (hard-refresh the editor once).
 - After Save draft / Publish the editor reopens the tab you saved from (it used to always

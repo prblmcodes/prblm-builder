@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.11.0 — 2026-12-14
+
+From testing 0.10.0 on three sites (Wagtail 8.1; one on Django 6.1 / Python 3.15).
+
+**Fixed**
+- **Sections that don't validate are no longer saved.** A section added in the Layout tab
+  whose demo content failed one of the block's own rules (e.g. a required snippet chooser
+  on a site with no snippets) was saved anyway, and the Content tab later refused the page
+  over a section nobody had touched. Save / Publish now checks the arranged sections the
+  way Wagtail checks the Content tab and names the section and field ("Section 3
+  (Testimonials): testimonials.0: This field is required"); on newer Wagtail a draft may
+  leave required fields empty, as in the Content tab.
+- **Child page types keep their own fields.** When a page type and one inheriting from it
+  both had a Layout tab, the child got the parent's editor (and lost its own fields, or
+  its tab).
+- Demo content:
+  - a field that `preview_value` or the borrowed real section **gives, even empty**, is
+    used as given — empty optional fields no longer get made-up text ("Bef 40 Afte");
+  - **link blocks without a "link type" dropdown** (separate optional `page` / `document`
+    / `url` / `relative` fields) get one destination, so they validate and preview;
+  - Wagtail's **`ImageBlock`** keeps its image in the Block library and thumbnails, reuses
+    the real section's image, and gets alt text;
+  - a block's own **`get_preview_value()`** is used like `preview_value` (also a callable
+    `preview_value`);
+  - a `ListBlock` with **`default=[]`** starts empty;
+  - **lists of snippets / choosers** have no empty picks and no repeats (fewer items when
+    the site has fewer objects);
+  - **`TableBlock`** gets a small table, so it previews.
+- "Save draft now" titles a new page "Untitled page N" with a number no page's title or
+  slug uses (it counted pages, which could repeat a title after deletions).
+
+**Added**
+- Blocks whose demo content still can't validate say **"Needs your content before
+  publishing"** on their card in the Layout sidebar (the tooltip names the field).
+- Errors are logged to the `prblm_builder` logger — a block that can't render, a failing
+  hook, a page type that couldn't get the Layout tab — and "Preview unavailable" shows the
+  error's message, not only its type.
+
 ## 0.10.0 — 2026-11-12
 
 From testing 0.9.1.

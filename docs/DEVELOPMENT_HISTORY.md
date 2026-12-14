@@ -448,6 +448,24 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
     the last edit (an earlier one — e.g. of a deleted block — can miss a later text edit),
     clears the form's `_pb_layout` (so an old order can't override the Content tab) and
     reloads; without auto-save a bar asks to save.
+- **0.11.0 — field reports from three sites (all on 0.10.0).** Most problems shared one
+  rule in `demo.py`: *empty means missing* (`_get` → `_is_empty`), so fields a
+  `preview_value` or real section left empty on purpose got filled — a dropdown-less link
+  block got 2–3 destinations (fails, then `_repair` empties all of them), optional
+  prefix/suffix became "Bef"/"Afte", and `_all_blank([])` threw away `default=[]`. Now a
+  field a source *gives* is used as given (`_get(..., keep_empty=True)`); only left-out
+  fields are filled. Also: link structs without a dropdown (≥ 2 optional destination
+  fields incl. a page/document chooser) get one destination; Wagtail's `ImageBlock` (a
+  StructBlock whose value is an `Image`) is treated as a leaf in `_pick`, `_repair` and
+  `_trim_walk`; overridden `get_preview_value()` counts as a preview value; chooser lists
+  drop `None`/repeats; `TableBlock` gets a table (needs `table_header_choice`). The real
+  bug: `LayoutBuilderForm.clean` put the reconciled value into `cleaned_data` *after*
+  Wagtail had validated the field, so invalid demo content was saved — it's now validated
+  (`clean_deferred` for drafts where Wagtail has it; 7.0 validates drafts fully) and errors
+  name the section. `enable_model` used `getattr(model, "edit_handler")`, so a child page
+  type inherited the handler made for its parent (with the parent's panels): handlers we
+  make are marked (`_prblm_made_for` / `_prblm_base`) and a child builds its own. Silent
+  `except Exception` in previews, hooks and `autoenable` now log to `prblm_builder`.
 
 ---
 
@@ -709,3 +727,6 @@ block's default content into one HTML file and screenshotting it with headless C
    regions) so CSS / scripts that read neighbouring sections (`section + section`, a wave
    coloured by the next section) work too. Big rewrite; noted in 0.9, not planned.
 10. **Dark mode** for the builder UI and Block library (they use fixed light colours).
+11. **Wagtail 9** — the requirement is `wagtail>=7.0,<9`. Wagtail 9 wasn't released when
+    0.11 was made (8.1.1 latest, Dec 2026); when it is, run CI on it, check the admin-class
+    tweaks (§7) and the deprecations (`RemovedInWagtail90Warning`), then raise the cap.

@@ -45,5 +45,50 @@ class LayoutBuilderForm(WagtailAdminPageForm):
             for message in exc.messages:
                 self.add_error(None, f"Section settings: {message}")
             return cleaned
-        cleaned[field_name] = stream_block.to_python(new_raw)
+        value = stream_block.to_python(new_raw)
+        # Wagtail validated the submitted field before this point; the arranged sections
+        # (new ones hold demo content) must pass the same validation before they're saved.
+        known = {str(d.get("id")) for d in current_raw if d.get("id")}
+        if not self._validate_arranged(field_name, stream_block, value, new_raw, known):
+            return cleaned
+        cleaned[field_name] = value
         return cleaned
+
+    def _validate_arranged(self, field_name, stream_block, value, new_raw, known_ids):
+        """Validate the arranged StreamField value the way Wagtail validates the field
+        (required fields wait for Publish when saving a draft); add each problem as a form
+        error naming the section. True when it's valid."""
+        from django.core.exceptions import ValidationError
+
+        from . import demo
+        from .registry import block_label
+        field = self.fields.get(field_name)
+        deferred = getattr(field, "is_deferred_validation", False)
+        # Newer Wagtail lets a draft leave required block fields empty (7.0 checks them all).
+        can_defer = hasattr(stream_block, "clean_deferred")
+        clean = stream_block.clean_deferred if can_defer and deferred else stream_block.clean
+        try:
+            clean(value)
+            return True
+        except ValidationError as exc:
+            block_errors = getattr(exc, "block_errors", None) or {}
+            for index, err in sorted(block_errors.items(), key=lambda kv: kv[0]):
+                try:
+                    item = new_raw[index]
+                    t = item.get("type")
+                    label = block_label(t, stream_block.child_blocks[t])
+                except (IndexError, KeyError, TypeError, AttributeError):
+                    item, label = {}, "a section"
+                message = f"Section {index + 1} ({label}): {demo.describe_error(err)}"
+                if str(item.get("id")) not in known_ids:
+                    message += (" — the plugin couldn't fill in this new section. "
+                                + ("Save a draft, then complete it on the Content tab — or remove it."
+                                   if can_defer and not deferred else
+                                   "Remove it, or add it from the Content tab instead."))
+                self.add_error(None, message)
+            for err in getattr(exc, "non_block_errors", None) or []:
+                messages = getattr(err, "messages", None) or [str(err)]
+                self.add_error(None, f"Sections: {' '.join(messages)}")
+            if not block_errors and not getattr(exc, "non_block_errors", None):
+                self.add_error(None, f"Sections: {' '.join(exc.messages)}")
+            return False
