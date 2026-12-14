@@ -26,9 +26,15 @@ About ten minutes, on any Wagtail site.
 **1. Install** it in your project's virtual environment:
 
 ```bash
-pip install "prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@v1.0.0"
-# private repo (uses your GitHub SSH key):
-# pip install "prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v1.0.0"
+pip install "prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v1.0.0"
+```
+
+The repository is private: this uses your GitHub SSH key. (With an access token instead:
+`git+https://<token>@github.com/prblmcodes/prblm-builder.git@v1.0.0`.)
+
+```bash
+# check it installed:
+python -c "import prblm_builder; print(prblm_builder.__version__)"
 ```
 
 Or download the wheel attached to the [GitHub release](https://github.com/prblmcodes/prblm-builder/releases)

@@ -227,7 +227,7 @@ A new section, the sidebar thumbnails and the Block library all show demo conten
 
 ### Block previews and descriptions
 
-If your blocks use Wagtail's own block-preview options (Wagtail 6.4+), the plugin uses
+If your blocks use Wagtail's own block-preview options, the plugin uses
 them too:
 
 ```python
@@ -821,7 +821,8 @@ Good to know:
 - A **Layout** tab (first) in the editor of every enabled page type, and a **Block library**
   button in its header.
 - A **Page builder** section in the admin sidebar (Block library; with the built-in
-  blocks app also Theme, Headers, Footers).
+  blocks app also Theme, Headers, Footers). The plugin's version ("prblm-builder v1.0.0")
+  is at the foot of its menu — mention it when reporting a problem.
 - With the built-in blocks app: a **Snippets** menu (Headers and Footers are snippets), a
   **Builder page** type in *Add page*, and the **Theme** settings.
 - A **Builder placeholders** image collection, only when demo content needs an image and no
