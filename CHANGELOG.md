@@ -14,6 +14,10 @@ needed — see [1.x → 2.0](docs/UPGRADING.md#notes-per-version).
 - **Two columns for every block** in that dialog, at every level: short fields two per
   row; rich text, text areas, lists and groups full width; an unpaired field full width.
   No setting needed (`PRBLM_BUILDER_SITE_BLOCK_COLUMNS` still covers the rest of the admin).
+- **Image fields** (in the dialog and in built-in blocks' forms everywhere): the preview is
+  100px wide, its height following the image (at most 150px), and the title stays on one
+  line, cut with … (full title on hover) — big images and long filenames no longer stretch
+  the field or push its … menu outside it.
 - The dialog can be **moved** (drag its title bar) and **resized** (any edge or corner, down
   to 420 × 300px); it stays put until the page reloads, and a button or a double-click on
   the title bar resets it. The mouse wheel over the dimmed page scrolls the page behind.

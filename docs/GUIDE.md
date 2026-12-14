@@ -128,6 +128,9 @@ Elsewhere in the admin, the built-in blocks' forms (Headers, Footers, Theme, oth
 StreamFields) use the same layout; for your own blocks there too:
 `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True`.
 
+Image fields in these forms show a 100px-wide preview (its height follows the image,
+at most 150px) and the image's title on one line — hover it for the full title.
+
 ## 2. Which blocks show up
 
 The builder's palette and the Block library list the **top-level blocks of your page

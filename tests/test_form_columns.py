@@ -75,3 +75,23 @@ class ThemeFormColumnsTests(TestCase):
     def test_theme_groups_marked_for_two_columns(self):
         from prblm_builder.blocks.models import ThemeSettings
         self.assertTrue(all("pbk-form" in p.classname for p in ThemeSettings.panels))
+
+
+class ChooserLayoutTests(TestCase):
+    """Image fields in the section dialog and built-in blocks' forms: a 100px-wide preview
+    (height follows the image, at most 150px) and a one-line title, so big images and long
+    filenames stay inside the field (checked in a browser on Wagtail 7.0 and 8.1)."""
+
+    def read(self, name):
+        from pathlib import Path
+        import prblm_builder
+        return (Path(prblm_builder.__file__).parent / "static" / "prblm_builder" / name).read_text()
+
+    def test_fixed_width_preview_and_one_line_title(self):
+        css = self.read("form-columns.css")
+        self.assertIn(".pb-edit .chooser .chooser__image, .pbk-form .chooser .chooser__image{flex:none;width:100px;height:auto;", css)
+        self.assertIn("max-width:100px;max-height:150px;object-fit:contain}", css)
+        self.assertIn("white-space:nowrap;overflow:hidden;text-overflow:ellipsis}", css)
+
+    def test_full_title_on_hover(self):
+        self.assertIn('closest(".pb-edit .chooser__title, .pbk-form .chooser__title")', self.read("form-columns.js"))

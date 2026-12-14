@@ -96,3 +96,15 @@
 .pb-edit .chooser{display:block;width:100%;box-sizing:border-box;padding:8px 12px;
   border:1px solid var(--w-color-border-field-default, #c8c8d0);border-radius:.3125rem}
 .pb-edit .chooser.blank{border-style:dashed}
+
+/* Choosers in the builder's section dialog and in built-in blocks' forms: the image
+   preview is a fixed 100px wide (its height follows the image's shape, at most 150px:
+   only unusually tall images are narrower), and the title stays on one line, cut with …
+   (the full title shows on hover: form-columns.js) — so a big image or a long filename
+   never stretches the field or pushes its "…" menu outside the box. */
+.pb-edit .chooser .chosen, .pbk-form .chooser .chosen{display:flex;align-items:center;gap:12px;min-width:0}
+.pb-edit .chooser .chooser__image, .pbk-form .chooser .chooser__image{flex:none;width:100px;height:auto;
+  max-width:100px;max-height:150px;object-fit:contain}
+.pb-edit .chooser .chooser__title, .pbk-form .chooser .chooser__title{flex:1 1 auto;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb-edit .chooser .chosen > .w-dropdown, .pbk-form .chooser .chosen > .w-dropdown{flex:none;margin-inline-start:auto}

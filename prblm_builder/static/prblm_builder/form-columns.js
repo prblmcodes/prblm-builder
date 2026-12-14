@@ -68,6 +68,12 @@
                                 attributeFilter: ["hidden", "aria-expanded"] });
     if (!sizes) window.addEventListener("resize", layoutAll);
   }
+  // Chooser titles are cut to one line with … (form-columns.css): the full title on hover.
+  document.addEventListener("mouseover", function (e) {
+    var t = e.target.closest && e.target.closest(".pb-edit .chooser__title, .pbk-form .chooser__title");
+    if (t) t.title = t.textContent.trim();
+  });
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
