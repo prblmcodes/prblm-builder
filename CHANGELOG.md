@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 — unreleased
+## 2.0.0 — 2026-12-15
 
 **One editor.** The Layout and Content tabs are merged: the page editor's **Content** tab
 is the builder, and a section's words and images are edited right on it. No code changes
