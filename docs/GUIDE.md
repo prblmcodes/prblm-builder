@@ -52,7 +52,12 @@ fit. There is no separate tab for the words and images: you edit a section right
 - Click **✎** in the section's toolbar, double-click the section, or right-click it →
   **Edit…**. A dialog opens over the page with that section's fields — Wagtail's own form
   for it, so choosers, rich text and lists work as usual. It takes 60% of the screen's
-  width (720–1100px) and at most 85% of its height; long sections scroll inside it. Short fields sit two per row;
+  width (720–1100px) and at most 85% of its height; long sections scroll inside it.
+  **Move it** by dragging its title bar and **resize it** from any edge or corner (down to
+  420 × 300px), to see the section on the page while you edit. It stays where you put it
+  until the page reloads; the ⤡ button in the title bar, or a double-click on the title
+  bar, puts it back in the centre. The mouse wheel over the dimmed page scrolls the page
+  behind it. Short fields sit two per row;
   rich text, text areas, lists and groups take a full row (see
   [Two-column forms](#two-column-forms)).
 - Changes apply **as you type** (the canvas behind the dialog follows). Close the dialog

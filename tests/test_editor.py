@@ -377,3 +377,19 @@ class BuilderLookTests(TestCase):
         self.assertIn(".pb-pagetab .w-panel.title .w-field__input input", css)
         self.assertIn(".pb-edit .w-panel--nested .w-panel:is(:hover,:focus-within){--guide-line-color:var(--pb-guide-strong)}", css)
         self.assertIn(".pb-edit .pb-top-child > .w-panel > .w-panel__content,", css)
+
+    def test_dialog_can_be_moved_and_resized(self):
+        """Drag the title bar, drag any edge or corner; reset by button or double-click.
+        Behaviour is checked in a browser; this pins the pieces it's built from."""
+        from pathlib import Path
+        import prblm_builder
+        static = Path(prblm_builder.__file__).parent / "static" / "prblm_builder"
+        js = (static / "builder.js").read_text()
+        for piece in ('["n", "e", "s", "w", "ne", "nw", "se", "sw"]', "MIN_W = 420, MIN_H = 300",
+                      'editHead.addEventListener("dblclick"', 'backdrop.addEventListener("wheel"'):
+            self.assertIn(piece, js)
+        css = self.css()
+        self.assertIn(".pb-edit.pb-placed{position:absolute", css)
+        self.assertIn(".pb-root.pb-native .pb-grip{display:none}", css)
+        tpl = (Path(prblm_builder.__file__).parent / "templates" / "prblm_builder" / "layout_panel.html").read_text()
+        self.assertIn("data-pb-reset hidden", tpl)

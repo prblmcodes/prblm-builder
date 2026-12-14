@@ -571,6 +571,94 @@
     if (downOnBackdrop && e.target === backdrop && editing) closeEditor();
     downOnBackdrop = false;
   });
+  // The mouse wheel over the dimmed page scrolls what's under it (the canvas or the
+  // sidebar; elsewhere the editor page), so you can look around without closing the dialog.
+  // The builder is inert while the dialog is open, so the browser's hit testing skips it:
+  // its scroll areas are matched by position instead.
+  backdrop.addEventListener("wheel", function (e) {
+    var target = null;
+    wrap.querySelectorAll(".pb-stage, .pb-palette").forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (!target && el.offsetParent && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) target = el;
+    });
+    target = target || document.scrollingElement || document.documentElement;
+    var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * target.clientHeight : e.deltaY;
+    target.scrollBy({ top: dy, left: e.deltaX });
+    e.preventDefault();
+  }, { passive: false });
+
+  /* ---------- moving and resizing the dialog ----------
+     Drag the title bar to move it; drag any edge or corner to resize it. Where you put it
+     lasts until the page reloads; the reset button or a double-click on the title bar puts
+     it back in the centre at its normal size. */
+  var placed = null;                      // {x, y, w, h} once moved or resized
+  var MIN_W = 420, MIN_H = 300, MARGIN = 8;
+  var resetBtn = editTab.querySelector("[data-pb-reset]");
+  var editHead = editTab.querySelector(".pb-edit-head");
+  function applyPlace() {
+    editTab.classList.toggle("pb-placed", !!placed);
+    if (resetBtn) resetBtn.hidden = !placed;
+    if (!placed) { ["left", "top", "width", "height"].forEach(function (k) { editTab.style[k] = ""; }); return; }
+    // Keep it on screen (the window may have shrunk since).
+    var vw = window.innerWidth, vh = window.innerHeight;
+    placed.w = Math.max(Math.min(MIN_W, vw - 2 * MARGIN), Math.min(placed.w, vw - 2 * MARGIN));
+    placed.h = Math.max(Math.min(MIN_H, vh - 2 * MARGIN), Math.min(placed.h, vh - 2 * MARGIN));
+    placed.x = Math.min(Math.max(MARGIN, placed.x), vw - MARGIN - placed.w);
+    placed.y = Math.min(Math.max(MARGIN, placed.y), vh - MARGIN - placed.h);
+    editTab.style.left = placed.x + "px"; editTab.style.top = placed.y + "px";
+    editTab.style.width = placed.w + "px"; editTab.style.height = placed.h + "px";
+  }
+  function resetPlace() { placed = null; applyPlace(); }
+  function startDrag(e, dir) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    var r = editTab.getBoundingClientRect();
+    var start = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, w: r.width, h: r.height };
+    var grip = e.currentTarget;
+    try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+    document.documentElement.classList.add(dir ? "pb-resizing" : "pb-moving");
+    function move(ev) {
+      var dx = ev.clientX - start.x, dy = ev.clientY - start.y;
+      var vw = window.innerWidth, vh = window.innerHeight;
+      var l = start.l, t = start.t, w = start.w, h = start.h;
+      if (!dir) {
+        l = start.l + dx; t = start.t + dy;
+      } else {
+        var maxW = vw - 2 * MARGIN, maxH = vh - 2 * MARGIN;
+        if (dir.indexOf("e") >= 0) w = Math.min(Math.max(MIN_W, start.w + dx), vw - MARGIN - start.l);
+        if (dir.indexOf("s") >= 0) h = Math.min(Math.max(MIN_H, start.h + dy), vh - MARGIN - start.t);
+        if (dir.indexOf("w") >= 0) { w = Math.min(Math.max(MIN_W, start.w - dx), start.l + start.w - MARGIN, maxW); l = start.l + start.w - w; }
+        if (dir.indexOf("n") >= 0) { h = Math.min(Math.max(MIN_H, start.h - dy), start.t + start.h - MARGIN, maxH); t = start.t + start.h - h; }
+      }
+      placed = { x: l, y: t, w: w, h: h };
+      applyPlace();
+    }
+    function up() {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      grip.removeEventListener("pointercancel", up);
+      document.documentElement.classList.remove("pb-resizing", "pb-moving");
+    }
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+    grip.addEventListener("pointercancel", up);
+  }
+  if (editHead) {
+    editHead.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("button")) return;
+      startDrag(e, null);
+    });
+    editHead.addEventListener("dblclick", function (e) { if (!e.target.closest("button")) resetPlace(); });
+  }
+  if (resetBtn) resetBtn.addEventListener("click", resetPlace);
+  ["n", "e", "s", "w", "ne", "nw", "se", "sw"].forEach(function (dir) {
+    var g = document.createElement("div");
+    g.className = "pb-grip pb-grip-" + dir;
+    g.setAttribute("aria-hidden", "true");
+    g.addEventListener("pointerdown", function (e) { startDrag(e, dir); });
+    editTab.appendChild(g);
+  });
+  window.addEventListener("resize", function () { if (placed) applyPlace(); });
 
   /* ---------- live preview + undo steps while a section is open ---------- */
   var pollTimer = null, lastSig = null, changedAt = 0, fieldBase = null, previewTimer = null;

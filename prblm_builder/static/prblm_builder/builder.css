@@ -73,7 +73,24 @@ html.pb-modal-open{overflow:hidden}
 /* 60% of the screen, 720–1100px wide; at most 85% of its height (the fields scroll inside). */
 .pb-edit{position:relative;display:flex;flex-direction:column;width:clamp(720px,60vw,1100px);max-width:100%;max-height:min(85vh,100%);
   background:var(--pb-panel);border-radius:12px;box-shadow:0 24px 60px rgba(10,12,30,.35);outline:none}
-.pb-edit-head{display:flex;align-items:center;gap:12px;padding:16px 20px 14px;border-bottom:1px solid var(--pb-line)}
+.pb-edit-head{display:flex;align-items:center;gap:12px;padding:16px 20px 14px;border-bottom:1px solid var(--pb-line);
+  cursor:move;user-select:none;touch-action:none}
+.pb-edit-head .pb-edit-x{cursor:pointer}
+.pb-edit-head [hidden]{display:none}
+/* Moved or resized: placed where it was put (left/top/width/height set by builder.js). */
+.pb-edit.pb-placed{position:absolute;max-width:none;max-height:none}
+/* Resize grips along every edge and corner, just inside the border. */
+.pb-grip{position:absolute;z-index:2;touch-action:none}
+.pb-grip-n,.pb-grip-s{left:12px;right:12px;height:8px;cursor:ns-resize}
+.pb-grip-n{top:-3px}.pb-grip-s{bottom:-3px}
+.pb-grip-e,.pb-grip-w{top:12px;bottom:12px;width:8px;cursor:ew-resize}
+.pb-grip-e{right:-3px}.pb-grip-w{left:-3px}
+.pb-grip-ne,.pb-grip-nw,.pb-grip-se,.pb-grip-sw{width:16px;height:16px}
+.pb-grip-ne{top:-3px;right:-3px;cursor:nesw-resize}.pb-grip-sw{bottom:-3px;left:-3px;cursor:nesw-resize}
+.pb-grip-nw{top:-3px;left:-3px;cursor:nwse-resize}.pb-grip-se{bottom:-3px;right:-3px;cursor:nwse-resize}
+/* While moving / resizing: no text selection, and the cursor stays the same everywhere. */
+html.pb-moving,html.pb-moving *{cursor:move !important;user-select:none !important}
+html.pb-resizing *{user-select:none !important}
 .pb-edit-title{flex:1;margin:0;font-size:17px;font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pb-edit-x{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:none;border:0;border-radius:8px;
   background:transparent;color:var(--pb-mute);cursor:pointer}
@@ -119,6 +136,8 @@ html.pb-modal-open{overflow:hidden}
 /* Wagtail's own StreamField editor, in place of the canvas, when the builder can't connect. */
 .pb-root.pb-native .pb-wrap{display:none}
 .pb-root.pb-native .pb-modal{position:static;display:block;padding:0}
+.pb-root.pb-native .pb-grip{display:none}
+.pb-root.pb-native .pb-edit-head{cursor:auto}
 .pb-root.pb-native .pb-modal-backdrop,.pb-root.pb-native .pb-edit-x,.pb-root.pb-native .pb-edit-foot,
 .pb-root.pb-native .pb-edit-tabs{display:none}
 .pb-root.pb-native .pb-edit{width:auto;max-height:none;box-shadow:none;border:1px solid var(--pb-line)}

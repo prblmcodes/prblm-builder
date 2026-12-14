@@ -540,6 +540,10 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   box overflowed: Wagtail's input styles reset `box-sizing`). Lesson: the 2.0 CSS rewrite
   scoped everything to `.pb-root` and silently broke the Block library page, which isn't
   inside one — it now has `library.css`; check the library in a browser after CSS changes.
+  Then: the dialog can be moved and resized (title bar; grips on every edge), kept until
+  reload. Gotcha: the builder is `inert` while the dialog is open, and inert elements are
+  skipped by `elementsFromPoint` — the wheel-over-backdrop scrolling matches the canvas /
+  sidebar by their rectangles instead.
 
 ---
 
