@@ -13,20 +13,22 @@ in this doc depends on that host site; it works on any Wagtail project.
 
 ## 1. What it is
 
-A visual **drag-and-drop page builder** for Wagtail. It adds a **Layout** tab to the page
-editor where you compose a page by dragging the site's *own* StreamField blocks onto a
-canvas — reorder, duplicate, delete, with live desktop-scaled previews. You arrange in the
-Layout tab; you edit each block's words/images in the normal **Content** tab; your
-arrangement saves with the page's own **Save draft / Publish** (nothing extra to save).
+A visual **drag-and-drop page builder** for Wagtail. It turns the page editor's
+**Content** tab into a canvas where you compose a page by dragging the site's *own*
+StreamField blocks — reorder, duplicate, delete, with live desktop-scaled previews — and
+edit a section's words and images in the sidebar while the canvas updates as you type.
+Everything saves with the page's own **Save draft / Publish** (nothing extra to save).
+(Until 2.0 the builder was a separate **Layout** tab next to Content; see the journey.)
 
 Design pillars:
 
 - **No block list to maintain.** It discovers blocks by introspecting each page model's
   StreamField(s).
-- **Zero per-model wiring.** It attaches the Layout tab + save logic to every block-based
-  page model automatically, from the app's `ready()`.
-- **Ride-along save.** The arrangement is written into hidden fields on the edit form and
-  reconciled on the page's own save — no separate save step, no fragile StreamField JS.
+- **Zero per-model wiring.** It puts the builder in the editor of every block-based page
+  model automatically, from the app's `ready()`.
+- **Wagtail's own form.** (2.0) The canvas drives Wagtail's StreamField editor and the page
+  saves exactly as Wagtail saves it — no second copy of the sections to reconcile. (1.x
+  wrote the arrangement into hidden fields and reconciled it on save.)
 - **Realistic previews.** Demo content prefers a *real* instance of each block used
   elsewhere on the site (real images + copy), falling back to deterministic synthesis.
 
@@ -42,7 +44,7 @@ Pure introspection, no site-specific code.
   explicit `PRBLM_BUILDER_PAGE_MODELS` list).
 - `stream_block_for(model)` → `(field_name, stream_block)`.
 - `grouped_blocks(stream_block)` — palette groups for one field.
-- `all_blocks()` / `grouped_all_blocks()` / `find_block(name)` — the Block library's
+- `all_blocks()` / `library_sections()` / `find_block(name)` — the Block library's
   catalogue. Scope is `PRBLM_BUILDER_LIBRARY_SCOPE`: `"builder"` (default, since 0.2) =
   the top-level blocks of the builder-enabled page fields, i.e. exactly the palette;
   `"all"` = top-level blocks of every StreamField in the project.
@@ -53,44 +55,63 @@ Pure introspection, no site-specific code.
   `PRBLM_BUILDER_EXCLUDE_TEMPLATE_PREFIXES` (e.g. email-only blocks). Applies to both the
   palette and the library.
 
-### The Layout tab — `panels.py` + `integration.py`
-- `LayoutBuilderPanel` is a Wagtail `Panel` whose bound template (`layout_panel.html`)
-  embeds the builder in an **iframe** (`?embed=1`). For a saved page it points at the
-  page-scoped builder; for a brand-new unsaved page it points at the model-scoped
-  `builder_new` so you can lay out before the first save.
-- `integration.autoenable()` (run from `apps.PrblmBuilderConfig.ready()`) inserts the
-  Layout tab into every enabled model's `edit_handler` (after the Content tab) and composes
-  `LayoutBuilderForm` onto the model's `base_form_class`. It's defensive — any failure for
-  a model just means that model has no tab, never a broken admin. This is why host models
-  need no manual wiring.
+### The editor — `integration.py` + `panels.py` + `layout_panel.html` (2.0)
+- `integration.autoenable()` (run from `apps.PrblmBuilderConfig.ready()`) calls
+  `enable_model` for every enabled model: it finds the tab holding the target StreamField
+  (else the first tab), wraps that tab's panels in `LayoutBuilderPanel(children)` and makes
+  it the first tab, keeping its heading (normally "Content"). A 1.x "Layout" tab (an empty
+  `LayoutBuilderPanel`) is dropped and its other panels kept with the builder;
+  `builder_layout_panels` (the Builder page's header/footer fields) go there too, hidden.
+  A handler that already has a `LayoutBuilderPanel` with children (set up by hand) is left
+  alone; one the plugin made for a parent page type isn't inherited (`_prblm_made_for` /
+  `_prblm_base`). `LayoutBuilderForm` is composed onto the model's `base_form_class`.
+  Defensive: a failure for a model is logged and that model just has no builder.
+- `LayoutBuilderPanel(PanelGroup)` puts the StreamField's `FieldPanel` first (adding one if
+  the tab didn't have it). Its template renders the builder **in the editor page itself**
+  (no iframe since 2.0): the StreamField panel inside the sidebar's section editor
+  (`#pb-tab-edit`), the other panels in the sidebar's **Page** tab, and `pb-config` JSON
+  from `views.builder_context`.
+- `stream-hook.js` loads before the StreamField is built and wraps telepath's
+  `wagtail.blocks.StreamBlock` `render` to keep each StreamBlock object by prefix
+  (`window.__prblmStreams`) — Wagtail 7.0 has no `#<field>-root.rootBlock`, 8.1 has both.
+  The StreamBlock API used (`insert`, `moveBlock`, `deleteBlock`, `children[i]` with
+  `getState()` / `getDuplicatedState()` / `block.setState()`) is the same in 7.0 and 8.1.
+  If neither is found within 10s, the builder shows `.pb-alert` and Wagtail's own
+  StreamField editor (`pb-native`).
 
-### Ride-along save — `forms.py` + `layout.py` + `builder.js`
-- In the Layout tab, `builder.js` writes two hidden inputs onto the parent edit form:
-  `_pb_layout` (the desired sections in order: `[{type, id, new?, copy_from?}]`) and
-  `_pb_initial` (the ids known when the tab loaded).
-- `LayoutBuilderForm.clean()` reads those, and `layout.reconcile()` rebuilds the target
-  StreamField from the submitted content in the Layout tab's order:
-  - existing blocks keep their stored content (matched by id);
-  - new blocks get `layout.new_block_value()` — demo content. (0.2 had a setting to
-    start them empty; removed in 0.3 — see the journey.) The canvas flags sections whose
-    stored value still equals their demo content as **"Not edited yet"**
-    (`previews.is_unedited`);
-  - a duplicate copies its source's content;
-  - `_pb_initial` disambiguates a *Layout-tab delete* (a known id now dropped → drop) from
-    a *block added in the Content tab* the Layout tab never saw (unknown id → keep), so it
-    never resurrects a natively-deleted block or drops a natively-added one.
-- If `_pb_layout` is absent (the editor never opened the Layout tab), nothing changes — the
-  native body saves exactly as submitted.
-- There is no other save path: the standalone (non-embed) builder and its `views.save`
-  endpoint were removed in 0.9 (the address redirects to the page editor).
+### Saving — Wagtail's own form + `forms.py` (2.0)
+- `builder.js` mirrors `stream.children` on the canvas (by id) and every change goes
+  through Wagtail's StreamField JS: add = `insert({type, value: state, id})` with the form
+  state from `views.new_section` (`block.get_form_state(demo value)`), move = `moveBlock`,
+  delete = `deleteBlock`, duplicate = `getDuplicatedState()`, paste = the copied state (or,
+  after a reload, `new_section?source_page&source` from the saved draft). Each change
+  dispatches `change` on the form, so Wagtail's auto-save (8.1) and unsaved-changes warning
+  see it. Save draft / Publish then save the StreamField exactly as Wagtail does.
+- The section editor shows Wagtail's StreamField form **one section at a time**: CSS hides
+  the other top-level children, inserters and headers (`pb-top-child` / `pb-active`);
+  `Meta.builder_settings` field wrappers move to "Section settings" (background swatches)
+  while open and back on close. A refused save re-renders Wagtail's form with errors;
+  `builder.js` opens the first section (or the Page tab) holding one.
+- What only the builder knows rides along in two hidden inputs: `_pb_seeded`
+  (`{id: {hash, fields}}`, new demo sections) and `_pb_copies` (`{new id: source id}`).
+  `LayoutBuilderForm.save()` records them as `SeededSection`s — a copy only while its
+  content still equals its source's recorded hash. A refused save sends them back
+  (`restore_seeded` / `restore_copies`).
+- Undo/redo: layout steps are snapshots of `[{id, type, value}]` restored with
+  `deleteBlock` / `insert` / `moveBlock` (ids kept); field steps are a section's
+  `block.getState()` before/after, one per field (a field change or ~1s pause ends a step).
+- 1.x (for the record): `_pb_layout` / `_pb_initial` hidden fields + `layout.reconcile()`
+  on save, and a "Save draft now" banner + placeholder title on new pages. Removed in 2.0
+  with the outer iframe, tab sync and auto-save waiting.
 
 ### Previews — `views.py` (`preview`) + `previews.py` + `builder.js`
-- `preview` renders a single block into an iframe document. Modes:
-  `?page=<id>&section=<uuid>` = the real stored block; `?page=<id>&block=<name>&demo=1` or
-  `?block=<name>` (unscoped) = demo content; `&fresh=1` = a section just added on the
-  canvas (shows the empty value + a "New …" placeholder when seeding is off);
-  `?chrome=header|footer` = the site header/footer, rendered with `page`/`self` when a
-  `?page=` is given. Any `?page=` requires edit permission on that page; malformed
+- `preview` renders a single block into an iframe document. Modes: **POST**
+  `?page=<id>|model=<label>` with one section's current form fields (renumbered as the
+  field's only child, `<field>-count=1`) = that section as it is in the editor, unsaved —
+  the canvas shows it with `srcdoc`, so moving a section in the DOM never reloads it (2.0);
+  GET `?page=<id>&block=<name>` or `?block=<name>` (unscoped) = demo content (`&trim=1` for
+  thumbnails); `?chrome=header|footer` = the site header/footer, rendered with
+  `page`/`self` when a `?page=` is given. Any `?page=` requires edit permission on that page; malformed
   `?page=` / `?model=` return 404.
 - It's decorated `@xframe_options_sameorigin` because admin responses default to
   `X-Frame-Options: DENY`, which would blank the iframes.
@@ -206,9 +227,9 @@ would be cached forever.
   `sections/base.py`: `LinkBlock` (label + page *or* typed address, `.href`),
   `BackgroundBlock` (light/muted/dark/brand), `AnchorBlock`, `IconChoiceBlock`.
   `builder_blocks(exclude, only)` returns `[(name, block)]` for a StreamField.
-- **Explanatory defaults** live in the blocks' own field defaults, so they appear when a
-  block is added from the Layout tab *or* the Content tab. `previews.demo_value` returns
-  `block.get_default()` for built-ins (never real-site content or synthesis).
+- **Explanatory defaults** live in the blocks' own field defaults, so they appear wherever
+  a block is added. `demo.build` returns `block.get_default()` for built-ins (never
+  real-site content or synthesis).
 - **Self-contained assets.** Every block template calls `{% prblm_assets %}`, which emits
   the stylesheet, the Theme's CSS variables and the small script **once per request**
   (flag on the request). `blocks.css` is scoped to `.pbk*` classes; colours/shape are
@@ -479,15 +500,41 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   Python 3.15 added; Wagtail emits a 3.15 `DeprecationWarning` (`os.path.commonprefix`)
   that CI ignores by message.
 
+- **2.0.0 — one editor.** The owner wanted the plugin *lighter*: instead of 1.1's opt-in,
+  the Layout and Content tabs became one editor, with no setting to bring back two tabs
+  (keeping both would have kept all the sync code). Decided in interviews
+  (`docs/plans/v2.0.0.md`): the merged tab keeps the name "Content" and comes first;
+  non-section fields go to the sidebar's Page tab (every model); a section opens in the
+  left sidebar (~440px, resizable, remembered) — a dialog would hide the canvas while
+  typing; ✎ / double-click / right-click "Edit…"; edits apply live, only a Back button;
+  undo covers field edits one step per field; ⚙ settings join that panel as "Section
+  settings"; reuse Wagtail's own form for the fields. The big technical choice (Q2): drive
+  Wagtail's StreamField JS instead of reconciling — a spike showed its API
+  (`insert`/`moveBlock`/`deleteBlock`, `getState`/`setState`, `get_form_state` on the
+  server) is the same on 7.0 and 8.1, and the one version difference (7.0 has no
+  `rootBlock`) is covered by hooking telepath's StreamBlock. That removed `layout.py`, the
+  hidden `_pb_layout` / `_pb_initial` fields, the outer iframe (`builder.html`, `?embed=1`),
+  tab sync and auto-save waiting, the "Save draft now" banner + "Untitled page" title, the
+  "can't save" bar, the `check-setting` endpoint and the ⚙ popover. Section previews are
+  now POSTs of the section's current form fields shown with `srcdoc`. Also: the Block
+  library's leftover-demo-text problem was fixed **field by field** (`SeededSection.
+  field_hashes`; a partly edited demo section lends only the fields someone changed), each
+  library card says where its example comes from, and the tests were regrouped by
+  feature. Found on the way: 1.x's device-width toggle had no visible buttons (dead code;
+  removed).
+
 ---
 
 ## 4. Key decisions (and why)
 
-- **Ride-along save over StreamField-JS editing.** Driving Wagtail's StreamField widget
-  from the Layout tab would be fragile across versions. Instead the tab writes intent to
-  hidden fields and the form reconciles on save — robust, and the Content tab stays the
-  native editor. Trade-off: `body` is touched in two places, reconciled by id + the
-  `_pb_initial` set.
+- **Drive Wagtail's StreamField JS (2.0) — after years of not doing it.** Until 1.x the
+  Layout tab wrote intent to hidden fields and the form reconciled it on save, because
+  driving the StreamField widget looked fragile across versions; the cost was `body`
+  edited in two places, kept in sync by ids, an `_pb_initial` set, auto-save waits and
+  reloads. Merging the tabs made that cost pointless, and a spike showed the StreamBlock
+  API the builder needs is identical on Wagtail 7.0 and 8.1. The risk that remains (a
+  future Wagtail changing it) is contained: the builder then shows Wagtail's own
+  StreamField editor, so nothing can be saved wrong.
 - **Scaled iframes over a real-width canvas.** The editor column is far narrower than a
   page, so sections rendered their mobile layout. Rendering at desktop width (1280px by default, `PRBLM_BUILDER_CANVAS_WIDTH`) and CSS-scaling shows
   the true desktop layout in the available space. Wagtail's own Preview remains the
@@ -606,8 +653,8 @@ previews unstyled.
 | `PRBLM_BUILDER_BLOCK_ORDER` | `"usage"` | Sidebar + library order: most used first, or `"alpha"` (0.9) |
 
 Block-level options (not settings): `Meta.builder = False` (hide), `Meta.builder_settings =
-[...]` (⚙ panel, 0.5), Wagtail's `preview_value` / `description` (0.5). Model attribute:
-`builder_layout_panels` (hidden Layout-tab fields for the Page tab, 0.5).
+[...]` (⚙ panel, 0.5; "Section settings" in the section editor since 2.0), Wagtail's `preview_value` / `description` (0.5). Model attribute:
+`builder_layout_panels` (hidden fields the Page tab writes into, 0.5; kept with the builder in 2.0).
 
 A block can also opt out itself: `class Meta: builder = False`.
 
@@ -620,29 +667,32 @@ A block can also opt out itself: `class Meta: builder = False`.
   doesn't activate). All present in Wagtail 8.1:
   - full-width canvas: `.w-form-width`, `.editor-view.side-panel-open` *(admin tweak)*;
   - header "Block library" link: `[data-side-panel-toggle]` *(admin tweak)*;
-  - ride-along save's hidden-field injection: `form[data-edit-form]` *(essential — not
-    switchable)*.
+  - the StreamField's JS object (telepath `wagtail.blocks.StreamBlock`, or
+    `#<field>-root.rootBlock`) and its `insert` / `moveBlock` / `deleteBlock` /
+    `getState` API, and the form's DOM (`[data-streamfield-child]`, `.w-panel__header`,
+    `[data-contentpath]`) *(essential — if missing, Wagtail's own StreamField editor is
+    shown)*.
   The two admin tweaks can be turned off with `PRBLM_BUILDER_ADMIN_TWEAKS = False`.
 - Built against Wagtail 7 / Django 5.2; 0.1–0.8 required Wagtail 8.1+ / Django 6.1+. Since
   0.9: **Wagtail 7.0+ (<9), Django from Wagtail, Python 3.12+** (CI: Python 3.12–3.14 on the
   latest Wagtail, and Wagtail 7.0 / Django 5.2). Version-dependent imports live in
   `compat.py`; `BuilderSettingsMixin` needs 8.1's `form_layout` (no-op before); block
   `description` / `preview_value` need 6.4. New migrations must depend on
-  `wagtailcore.0094` at most (`tests/test_v09.py` checks).
+  `wagtailcore.0094` at most (`tests/test_package.py` checks).
 - Tests: `prblm_builder/tests/test_builder.py` (generic, shipped — runs in the bundled
   test project or inside a host project via `manage.py test prblm_builder`) and
-  `tests/test_options.py` (settings + Block-library rules; needs the edge-case blocks in
-  `tests/testapp`, so it only runs in this repo). `python runtests.py` runs both.
-- "Not edited yet": exact for sections the plugin filled (recorded hash, 0.7+); a section
-  added in the Content tab counts as unedited while it equals the block's default or
-  `preview_value`. Since 1.0, sections 0.6 filled in count as edited.
+  `tests/test_*.py` by feature (need the edge-case blocks in `tests/testapp`, so they only
+  run in this repo). `python runtests.py` runs both.
+- "Not edited yet": exact for sections the plugin filled (recorded hash, 0.7+; per field
+  since 2.0); a section without a record counts as unedited while it equals the block's
+  default or `preview_value`. Since 1.0, sections 0.6 filled in count as edited.
 - The canvas can't reproduce everything a live page does: sections are separate frames,
   so CSS that relies on neighbouring sections (`section + section`) or scripts reading the
   next section, and page-level JS state, look different. Negative-margin overlaps and
   transparent headers are reproduced since 0.9 (the header in its scroll-top state). A preview
   template (`PRBLM_BUILDER_PREVIEW_TEMPLATE`) covers `<body>` attributes and head scripts.
-- Auto-save conflicts (`invalid_revision`, e.g. another tab saved first) can't be fixed by
-  the plugin; the save banner says a manual Save draft is needed.
+- Auto-save conflicts (`invalid_revision`, e.g. another tab saved first) are Wagtail's to
+  report; since 2.0 the builder has no auto-save logic of its own.
 - ~~The Layout tab read the published row instead of the latest draft~~ — confirmed and
   fixed in 0.5 (it now works on the latest revision, like Wagtail's editor).
 
@@ -653,35 +703,36 @@ A block can also opt out itself: `class Meta: builder = False`.
 ```
 prblm_builder/                the installable app (what the wheel ships)
   apps.py            AppConfig.ready() → integration.autoenable()
-  integration.py     auto-attach the Layout tab + base_form_class to enabled models
-  panels.py          LayoutBuilderPanel (embeds the builder in the Layout tab)
-  forms.py           LayoutBuilderForm (reconciles the arrangement on save)
-  layout.py          reconcile(…), new_block_value(); records seeded sections
+  integration.py     merge the builder into the StreamField's tab + base_form_class (2.0)
+  panels.py          LayoutBuilderPanel (PanelGroup: the canvas + the tab's other panels)
+  forms.py           LayoutBuilderForm (records new demo sections + untouched copies)
   registry.py        block/model introspection; block_key; hidden(), previewable(),
-                     library scope + origins; ⚙ settings schema + check_setting
-  views.py           builder (Layout tab canvas; alone → redirect), builder_new, preview, demo, check_setting
-  demo.py            demo content field by field; real-content index + usage; placeholders
-  previews.py        frame (shell or preview template), css/js tags, trim, is_unedited,
-                     0.6's generator (legacy "Not edited yet" only)
+                     library scope + origins; swatch_choices
+  views.py           builder_context (panel), new_section, preview (GET demo / POST a
+                     section's form fields), demo; old builder URLs → redirect
+  demo.py            demo content field by field; real-content index (demo fields masked
+                     field by field) + usage; placeholders; seeded records; source()
+  previews.py        frame (shell or preview template), css/js tags, trim, is_unedited
   sites.py           per-site preview settings (PRBLM_BUILDER_PREVIEW_SITES), Preview-as tabs
   compat.py          imports that differ between Wagtail versions (0.9)
-  models.py          SeededSection (+ migrations/0001_seeded_sections.py)
+  models.py          SeededSection (+ migrations: 0001, 0002 field_hashes)
   chrome.py          header/footer around the canvas (hooks → site template → default)
   mixins.py          BuilderSettingsMixin
   assets.py          installed version for ?v= on static URLs
   settings.py        PRBLM_BUILDER_* readers (all optional)
-  wagtail_hooks.py   admin URLs, Page builder menu, form-columns assets, publish warning
-  templates/prblm_builder/  builder.html, layout_panel.html, demo.html
-  static/prblm_builder/     builder.css, builder.js, frames.js, fold.js, form-columns.*,
-                            vendor/sortable.min.js
-  tests/test_builder.py     generic integration + reconcile tests
+  wagtail_hooks.py   admin URLs, Page builder menu, form-columns assets
+  templates/prblm_builder/  layout_panel.html (the builder), demo.html
+  static/prblm_builder/     builder.css, builder.js, stream-hook.js, frames.js, fold.js,
+                            form-columns.*, vendor/sortable.min.js
+  tests/test_builder.py     generic integration tests (shipped)
 tests/                        test project (repo only, not shipped)
   settings.py, urls.py      minimal Wagtail settings
   testapp/                  StandardPage (+ opted-out, broken, empty and link blocks),
                             FooterSettings (a non-page StreamField)
-  test_options.py           settings + Block-library rule tests
-  test_v05.py … test_v08.py   per-release behaviour (v07: demo chain, sites, template, ⚙;
-                            v08: marker, attributes, site matching, release workflow)
+  helpers.py                shared test helpers
+  test_editor.py, test_canvas.py, test_demo_content.py, test_palette_and_library.py,
+  test_previews.py, test_chrome.py, test_options.py (settings), test_form_columns.py,
+  test_cleanup.py, test_package.py   by feature (2.0; before: one file per release)
   examples/, test_examples.py the code from docs/EXAMPLES.md
 runtests.py                   test runner (also `runtests.py makemigrations`)
 .github/workflows/test.yml    CI: Python 3.12–3.15 + Wagtail 7.0 + wheel build check
@@ -705,7 +756,7 @@ prblm_builder/blocks/         optional built-in blocks app (0.3)
                                    builder_page.html
   static/prblm_builder/blocks/     blocks.css, blocks.js
   wagtail_hooks.py   menu items, hide from Settings, prblm_builder_chrome provider
-tests/test_blocks_foundation.py, test_blocks.py, test_site_chrome.py, test_builder_page.py
+tests/test_blocks_foundation.py, test_blocks.py, test_builder_page.py
 ```
 
 **Checking the look.** Tests can't see layout, so CSS was checked by rendering every
@@ -719,10 +770,10 @@ block's default content into one HTML file and screenshotting it with headless C
 1. ~~**Demo project + CI**~~ — done in v0.1.0 (`tests/`, `runtests.py`, GitHub Actions).
 2. ~~**LICENSE**~~ — MIT, v0.1.0.
 3. ~~**Version-proof the admin-chrome features**~~ — `PRBLM_BUILDER_ADMIN_TWEAKS` (0.2);
-   1.0: a red bar when the edit form can't be found (saving would fail), console warnings
-   for the cosmetic tweaks.
-4. ~~**HTTP-level test** for the ride-along save~~ — done (`tests/test_save_flow.py`,
-   0.11's save-validation tests post the real edit form).
+   console warnings for the cosmetic tweaks; 2.0: if the StreamField's JS object can't be
+   found, Wagtail's own StreamField editor is shown instead (nothing can be lost).
+4. ~~**HTTP-level test** for saving~~ — done (`tests/test_editor.py` posts the real edit
+   form).
 5. **Optional default-content editor** — an admin UI to override each block's demo/default
    content (synthesis stays the fallback). Scoped again for 0.7 ("Use as demo content" on a
    real section) and deferred by choice.
@@ -738,9 +789,13 @@ block's default content into one HTML file and screenshotting it with headless C
    regions) so CSS / scripts that read neighbouring sections (`section + section`, a wave
    coloured by the next section) work too. Big rewrite; noted in 0.9, not planned.
 10. **Dark mode** for the builder UI and Block library (they use fixed light colours).
-12. **One editor (Content + Layout)** — click a section on the canvas to edit its fields in
-    a dialog, so a page is built and filled in one place. Planned for 1.1 as an opt-in
-    setting (two tabs stay the default in 1.x); the default could change in 2.0.
+12. ~~**One editor (Content + Layout)**~~ — done in 2.0, as the only editor (no setting to
+    bring back two tabs: keeping both would have kept all of the sync code). Sections are
+    edited in the sidebar, not a dialog, so the canvas stays visible while typing. Plan and
+    decisions: `docs/plans/v2.0.0.md`.
+13. **Device widths on the canvas** — 1.x had code for tablet / mobile widths but no
+    visible buttons for it (dead in the Layout tab); removed in 2.0. Could come back as a
+    visible toggle if wanted.
 11. **Wagtail 9** — the requirement is `wagtail>=7.0,<9`. Wagtail 9 wasn't released when
     0.11 was made (8.1.1 latest, Dec 2026); when it is, run CI on it, check the admin-class
     tweaks (§7) and the deprecations (`RemovedInWagtail90Warning`), then raise the cap.

@@ -5,10 +5,9 @@
 ```
 prblm_builder/                  the installable Django app
   apps.py                       on startup → integration.autoenable()
-  integration.py                adds the Layout tab + save form to every enabled page model
-  panels.py                     LayoutBuilderPanel — the Layout tab (embeds the builder iframe)
-  forms.py                      LayoutBuilderForm — applies the arrangement on Save/Publish
-  layout.py                     reconcile() — merges arrangement + content; new-block values
+  integration.py                puts the builder in the Content tab of every enabled page model
+  panels.py                     LayoutBuilderPanel — the builder: canvas + the tab's other panels
+  forms.py                      LayoutBuilderForm — on save, records which sections hold demo content
   registry.py                   finds page models + blocks; palette/library lists; hiding rules
   demo.py                       demo content, field by field (preview_value → real → default → generated)
   cleanup.py                    removes demo-content records of deleted pages' sections
@@ -17,16 +16,17 @@ prblm_builder/                  the installable Django app
   sites.py                      per-site preview settings (PRBLM_BUILDER_PREVIEW_SITES)
   compat.py                     imports that differ between Wagtail versions (7.0 – 8.x)
   models.py, migrations/        SeededSection — sections the plugin filled with demo content
-  views.py                      builder (the Layout tab's canvas), builder_new, preview, demo (Block library)
+  views.py                      builder_context (the panel), new_section, preview, demo (Block library)
   wagtail_hooks.py              admin URLs + the "Page builder" sidebar section
   settings.py                   reads every PRBLM_BUILDER_* setting (with defaults)
   assets.py                     the installed version (stamped on the plugin's CSS/JS URLs)
   checks.py                     startup warnings (e.g. removed settings)
-  mixins.py                     BuilderSettingsMixin (⚙ settings → Wagtail's settings area)
+  mixins.py                     BuilderSettingsMixin (section settings → Wagtail's settings area)
   chrome.py                     header/footer around the canvas (template setting / hooks)
-  templates/prblm_builder/      builder.html (canvas), layout_panel.html (tab), demo.html (library)
+  templates/prblm_builder/      layout_panel.html (the builder), demo.html (library)
   templatetags/prblm_builder_tags.py   {% prblm_static %} — static URL + ?v=<version>
-  static/prblm_builder/         builder.js, builder.css, fold.js, vendor/sortable.min.js,
+  static/prblm_builder/         builder.js (drives Wagtail's StreamField), builder.css, fold.js,
+                                stream-hook.js (finds the StreamField's JS object), vendor/sortable.min.js,
                                 frames.js (measuring frames, margins, overlap), form-columns.js/.css
                                 (two-column forms), form-columns-site.css
   tests/test_builder.py         generic tests — also runnable inside a host project
@@ -46,18 +46,18 @@ prblm_builder/                  the installable Django app
 tests/                          test project for this repo (not shipped)
   settings.py, urls.py          minimal Wagtail settings
   testapp/                      StandardPage + edge-case blocks; BlocksPage (built-ins)
-  test_options.py               settings and Block library rules
-  test_blocks*.py, test_site_chrome.py, test_builder_page.py   built-in blocks
-  test_save_flow.py, test_page_options.py   save banner, folding, page placement, extra blocks
-  test_v05.py                   preview values, links, ⚙ settings, copy/paste, Page tab, drafts
-  test_v06.py, test_v06_fixes.py   tab order/sync, forms, site assets, demo content matching
-  test_v07.py                   demo content chain, per-site previews, preview template, ⚙ checks
-  test_v08.py                   preview marker, attributes, site matching, release workflow
-  test_v09.py                   older Wagtail, overlap, demo values, usage order, site tabs, cleanup
-  test_v091.py                  demo-content records removed with their page; cleanup command
-  test_v010.py                  publish question, tab after save, Content cover, padding, fill hint
-  test_v011.py                  demo content fixes, save validation, palette note, inherited editors
-  test_v100.py                  1.0: package metadata, "can't save" bar, renamed settings, old generator gone
+  helpers.py                    shared test helpers (editor URLs, builder config, seeded sections)
+  test_editor.py                the Content tab: editor setup, wiring, saving, copies, fallback
+  test_canvas.py                section settings + swatches, copy & paste, drafts, frames, overlap
+  test_demo_content.py          demo content chain, field by field, "Not edited yet"
+  test_palette_and_library.py   palette groups / order / notes, Block library, source line
+  test_previews.py              preview frames: site assets, template, per-site settings, errors
+  test_chrome.py                headers, footers, page options
+  test_options.py               settings
+  test_form_columns.py          two-column block forms
+  test_blocks*.py, test_builder_page.py   built-in blocks, the Builder page
+  test_cleanup.py               demo-content records removed with their page; cleanup command
+  test_package.py               package metadata, compatibility, migrations, public names
   examples/, test_examples.py   the code from docs/EXAMPLES.md, checked
 runtests.py                     runs all tests against tests/
 .github/workflows/test.yml      CI: tests on Python 3.12–3.15 (latest Wagtail) and Wagtail 7.0 + wheel check

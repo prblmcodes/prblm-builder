@@ -1,0 +1,212 @@
+"""The sidebar's palette and the Block library."""
+import json
+import uuid
+from pathlib import Path
+from unittest import mock
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from wagtail import blocks
+from wagtail.models import Page, Site
+
+from prblm_builder import demo, registry, sites, views
+from tests.helpers import editor_url
+from tests.testapp.models import StandardPage
+
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+class TagChooserBlock(blocks.ChooserBlock):
+    """A chooser of some model (like a snippet chooser), without the snippet admin."""
+
+    @property
+    def target_model(self):
+        from taggit.models import Tag
+        return Tag
+
+    @property
+    def widget(self):
+        from django import forms
+        return forms.Select()
+
+ROOT = Path(__file__).resolve().parent.parent
+
+STATIC = ROOT / "prblm_builder" / "static" / "prblm_builder"
+
+def home():
+    return Page.objects.get(depth=2)
+
+
+@override_settings(STORAGES=STORAGES)
+class FoldTests(TestCase):
+    """v0.4 Phase 2: foldable kinds/groups in the palette and the Block library."""
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("fd", "fd@example.com", "pw"))
+
+    def test_library_has_fold_controls_matching_sidebar_and_main(self):
+        r = self.client.get(reverse("prblm_builder:demo"))
+        html = r.content.decode()
+        self.assertIn('data-fold-store="library"', html)
+        self.assertIn("prblm_builder/fold.js", html)
+        for kind in r.context["kinds"]:
+            # one button in the sidebar + one in the preview column, same key
+            self.assertEqual(html.count(f'data-fold="{kind["key"]}"'), 2)
+            self.assertEqual(html.count(f'data-fold-body="{kind["key"]}"'), 2)
+            for group in kind["groups"]:
+                self.assertEqual(html.count(f'data-fold="{group["key"]}"'), 2)
+
+    def test_palette_kinds_and_groups(self):
+        from tests.testapp.models import BlocksPage
+        page = Page.objects.get(depth=2).add_child(instance=BlocksPage(title="Fold", slug="fold-x"))
+        r = self.client.get(editor_url(page.id))
+        self.assertTrue(r.context["show_kinds"])
+        self.assertEqual([k["key"] for k in r.context["palette"]], ["builtin", "site"])
+        self.assertContains(r, 'data-fold="builtin:page-openers"')
+        self.assertContains(r, 'class="pb-pgroup-items" data-fold-body="builtin:page-openers"')
+        self.assertContains(r, 'data-fold-store="palette"')
+
+
+class PaletteTests(TestCase):
+    def setUp(self):
+        demo.reset_caches()
+
+    def test_block_that_cant_be_completed_is_marked(self):
+        from taggit.models import Tag
+        block = blocks.StructBlock([("title", blocks.CharBlock()), ("tag", TagChooserBlock())])
+        self.assertIn("tag", views._new_section_problem("testimonials", block))
+        Tag.objects.create(name="One", slug="one")
+        demo.reset_caches()
+        self.assertEqual(views._new_section_problem("testimonials", block), "")
+
+    def test_palette_card_shows_the_note(self):
+        user = get_user_model().objects.create_superuser("p11", "p11@example.com", "pw")
+        self.client.force_login(user)
+        url = reverse("wagtailadmin_pages:add", args=["testapp", "standardpage", Page.objects.get(depth=2).pk])
+        with mock.patch.object(views, "_new_section_problem",
+                               side_effect=lambda n, b: "x: This field is required" if n == "heading" else ""):
+            html = self.client.get(url).content.decode()
+        self.assertEqual(html.count("pb-pitem--incomplete"), 1)
+        self.assertIn("Needs your content before publishing", html)
+
+
+class OrderTests(TestCase):
+    def groups(self):
+        a, b, c = blocks.CharBlock(), blocks.CharBlock(), blocks.CharBlock()
+        return [("Alpha", [("a1", a, "A one"), ("a2", b, "A two")]), ("Beta", [("b1", c, "B one")])]
+
+    def test_usage_order(self):
+        counts = {"a1": 0, "a2": 3, "b1": 5}
+        out = registry.order_by_usage(self.groups(), lambda n, b: counts[n])
+        self.assertEqual([g for g, _ in out], ["Beta", "Alpha"])
+        self.assertEqual([n for n, _b, _l in out[1][1]], ["a2", "a1"])
+
+    def test_ties_alphabetical_and_alpha_setting(self):
+        out = registry.order_by_usage(self.groups(), lambda n, b: 0)
+        self.assertEqual([g for g, _ in out], ["Alpha", "Beta"])
+        with override_settings(PRBLM_BUILDER_BLOCK_ORDER="alpha"):
+            out = registry.order_by_usage(self.groups(), lambda n, b: {"b1": 9}.get(n, 0))
+            self.assertEqual([g for g, _ in out], ["Alpha", "Beta"])
+
+
+class SiteTabsTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("st", "st@example.com", "pw"))
+
+    @override_settings(PRBLM_BUILDER_PREVIEW_SITES={"localhost": {"css": ["x.css"]}})
+    def test_hidden_with_one_site_whatever_the_settings(self):
+        self.assertEqual(Site.objects.count(), 1)
+        self.assertEqual(sites.choices(), [])
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertNotIn('aria-label="Preview as site"', html)
+        self.assertNotIn('<select class="bl-site"', html)
+
+    def test_tabs_with_several_sites(self):
+        Site.objects.create(hostname="landing.example.com", root_page=Page.objects.get(depth=2), site_name="Landing")
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn('class="bl-sites" aria-label="Preview as site"', html)
+        self.assertIn(">All sites</a>", html)
+
+    def test_dropdown_beyond_five_sites(self):
+        for i in range(6):
+            Site.objects.create(hostname=f"s{i}.example.com", root_page=Page.objects.get(depth=2))
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn('<select class="bl-site"', html)
+
+
+@override_settings(STORAGES=STORAGES)
+class LibraryAndPaletteMarkupTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.client.force_login(get_user_model().objects.create_superuser("lm", "lm@example.com", "pw"))
+
+    def test_library_cards_and_pills(self):
+        from django.urls import reverse
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn('class="bl-card-side"', html)
+        self.assertIn("data-kind-filter", html)
+        self.assertIn('data-kind-block="builtin"', html)
+        self.assertIn("background:#dde4f0", html)
+
+    def test_layout_palette_pills(self):
+        from django.urls import reverse
+        from prblm_builder.blocks.models import BuilderPage
+        page = Page.objects.get(depth=2).add_child(instance=BuilderPage(title="B", slug="b-pills", body="[]"))
+        html = self.client.get(editor_url(page.id)).content.decode()
+        self.assertIn('data-kind="site"', html)
+        self.assertIn('data-kind-block="builtin"', html)
+
+    def test_canvas_js(self):
+        js = (STATIC / "builder.js").read_text()
+        self.assertIn("function drawSpace", js)
+        self.assertIn("function filterPalette", js)
+
+
+class SiteUsageTests(TestCase):
+    def test_usage_per_site_and_all_sites_choice(self):
+        from prblm_builder import demo
+        from tests.examples.blocks import CardBlock
+        from tests.examples.models import LandingPage
+        root = Page.get_first_root_node()
+        other_home = root.add_child(instance=Page(title="Other home", slug="other-home"))
+        other = Site.objects.create(hostname="other.test", root_page=other_home, site_name="Other")
+        card = {"type": "card", "value": {"title": "T", "text": "", "link": {"label": "", "link_type": "url", "url": ""}}}
+        for parent in (Page.objects.get(depth=2, slug="home"), other_home):
+            parent.add_child(instance=LandingPage(title="L", slug="l-" + uuid.uuid4().hex[:5],
+                                                  body=json.dumps([dict(card, id=str(uuid.uuid4()))])))
+        demo.reset_caches()
+        self.assertEqual(len(demo.usage("card", CardBlock())), 2)
+        self.assertEqual(len(demo.usage("card", CardBlock(), other)), 1)
+        self.assertEqual(sites.choices()[-1], ("all", "All sites"))
+
+
+@override_settings(STORAGES=STORAGES)
+class LibrarySourceLineTests(TestCase):
+    def setUp(self):
+        demo.reset_caches()
+        self.client.force_login(get_user_model().objects.create_superuser("ls", "ls@example.com", "pw"))
+
+    def test_every_card_says_where_its_content_comes_from(self):
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertEqual(html.count('class="bl-card"'), html.count('<p class="bl-source'))
+        self.assertIn("Built-in example", html)
+        self.assertIn("Placeholder — publish a page that uses this block", html)
+
+    def test_source_kinds(self):
+        from prblm_builder.blocks.sections.heroes import HeroBlock
+        sb = StandardPage.body.field.stream_block
+        self.assertEqual(demo.source(HeroBlock(), "hero"), ("builtin", None))
+        self.assertEqual(demo.source(sb.child_blocks["promo"], "promo")[0], "preview")
+        self.assertEqual(demo.source(sb.child_blocks["banner"], "banner"), ("placeholder", None))
+        page = home().add_child(instance=StandardPage(title="Real", slug="real-src", body=json.dumps([
+            {"type": "banner", "id": "r1", "value": {"title": "Ours", "tone": "calm", "show_border": False}}])))
+        page.save_revision().publish()
+        demo.reset_caches()
+        kind, src = demo.source(sb.child_blocks["banner"], "banner")
+        self.assertEqual((kind, src.pk), ("real", page.pk))
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn('Example from: <a href="%s"' % reverse("wagtailadmin_pages:edit", args=[page.pk]), html)

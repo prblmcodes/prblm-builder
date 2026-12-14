@@ -9,16 +9,17 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from wagtail.models import Page, Site
 
-from prblm_builder import previews, registry
+from prblm_builder import registry
 from prblm_builder.blocks import theme
 from prblm_builder.blocks.models import ThemeSettings
 from prblm_builder.blocks.sections.base import AnchorBlock, BackgroundBlock, LinkBlock
+from tests.helpers import demo_value
+
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
-
 
 def render(src, **ctx):
     return Template("{% load prblm_blocks %}" + src).render(Context(ctx))
@@ -108,7 +109,7 @@ class SharedBlockTests(TestCase):
     def test_builtin_detection_and_demo_uses_defaults(self):
         block = LinkBlock(default={"label": "Read more", "url": "#more"})
         self.assertTrue(registry.is_builtin(block))
-        value = previews.demo_value(block, "link")
+        value = demo_value(block, "link")
         self.assertEqual(value["label"], "Read more")
 
     def test_builder_blocks_rejects_unknown_names(self):
@@ -143,3 +144,59 @@ class AdminTests(TestCase):
         with mock.patch("prblm_builder.blocks.checks.apps.is_installed", return_value=False):
             ids = {e.id for e in requirements(None)}
         self.assertEqual(ids, {"prblm_builder_blocks.E001", "prblm_builder_blocks.E002"})
+
+
+class LinkBlockTests(TestCase):
+    def link(self, **value):
+        from prblm_builder.blocks.sections.base import LinkBlock
+        block = LinkBlock()
+        return block, block.to_python({"label": "Go", **value})
+
+    def test_href_per_type(self):
+        page = Page.objects.get(depth=2)
+        cases = [
+            ({"link_type": "page", "page": page.pk}, page.url),
+            ({"link_type": "url", "url": "https://example.com"}, "https://example.com"),
+            ({"link_type": "anchor", "anchor": "#pricing"}, "#pricing"),
+            ({"link_type": "anchor", "anchor": "pricing"}, "#pricing"),
+            ({"link_type": "email", "email": "a@b.com"}, "mailto:a@b.com"),
+            ({"link_type": "phone", "phone": "+44 20 1234-5678"}, "tel:+442012345678"),
+        ]
+        for value, href in cases:
+            with self.subTest(value=value):
+                self.assertEqual(self.link(**value)[1].href, href)
+
+    def test_document_link(self):
+        from django.core.files.base import ContentFile
+        from wagtail.documents import get_document_model
+        doc = get_document_model()(title="Brochure")
+        doc.file.save("brochure.pdf", ContentFile(b"%PDF-1.4"), save=False)
+        doc.save()
+        self.assertEqual(self.link(link_type="document", document=doc.pk)[1].href, doc.url)
+
+    def test_links_saved_before_05_still_work(self):
+        page = Page.objects.get(depth=2)
+        self.assertEqual(self.link(page=page.pk, url="/x/")[1].href, page.url)       # page wins
+        self.assertEqual(self.link(url="#contact")[1].href, "#contact")
+        self.assertEqual(self.link(url="https://x.org")[1].link_type, "url")
+
+    def test_missing_target_is_an_error_only_with_a_label(self):
+        from django.core.exceptions import ValidationError
+        block, _v = self.link()
+        with self.assertRaises(ValidationError):
+            block.clean(block.to_python({"label": "Go", "link_type": "email"}))
+        block.clean(block.to_python({"label": "", "link_type": "email"}))         # hidden link: fine
+
+    def test_every_builtin_default_is_valid(self):
+        """Editors must be able to save an untouched built-in block."""
+        from prblm_builder.blocks import builder_blocks
+        for name, block in builder_blocks():
+            with self.subTest(block=name):
+                block.clean(block.get_default())
+
+    def test_admin_script_registered(self):
+        from prblm_builder.blocks.sections.base import LinkBlock
+        from prblm_builder.compat import JSContext
+        ctx = JSContext()
+        ctx.pack(LinkBlock())
+        self.assertIn("prblm_builder/blocks/link-block.js", str(ctx.media))

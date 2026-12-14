@@ -5,7 +5,7 @@ can't be previewed are listed at the bottom with the reason — and check the
 [Feature guide](GUIDE.md).
 
 - [Installing and upgrading](#installing-and-upgrading)
-- [The Layout tab and saving](#the-layout-tab-and-saving)
+- [The builder and saving](#the-builder-and-saving)
 - [Which blocks show up](#which-blocks-show-up)
 - [Previews and the canvas](#previews-and-the-canvas)
 - [Demo content and the Block library](#demo-content-and-the-block-library)
@@ -16,28 +16,26 @@ can't be previewed are listed at the bottom with the reason — and check the
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Which version is running? | Open **Page builder** in the admin menu: the version is at the foot of the menu ("prblm-builder v1.0.0"; 1.0+). Wagtail's is under **Settings**. Also `python -c "import prblm_builder; print(prblm_builder.__version__)"`. |
+| Which version is running? | Open **Page builder** in the admin menu: the version is at the foot of the menu ("prblm-builder v2.0.0"; 1.0+). Wagtail's is under **Settings**. Also `python -c "import prblm_builder; print(prblm_builder.__version__)"`. |
 | `pip install` leaves the old version | Same version number already installed → add `--force-reinstall --no-deps`. |
 | Canvas blank on a server | `collectstatic` not run. |
 | Warning `prblm_builder.W001` | Remove `PRBLM_BUILDER_SEED_NEW_BLOCKS` from your settings. |
 | Error importing `builder_blocks` / `No installed app with label 'prblm_builder_blocks'` | Add `"prblm_builder.blocks"` and `"wagtail.contrib.settings"` to `INSTALLED_APPS`, then `migrate`. |
 | Error `prblm_builder_blocks.E001` on startup | Add `"wagtail.contrib.settings"` to `INSTALLED_APPS`. |
 
-## The Layout tab and saving
+## The builder and saving
 
 | Symptom | Likely cause / fix |
 |---|---|
-| No Layout tab on a page type | Its StreamField isn't called `body` → set `PRBLM_BUILDER_FIELD_NAMES`, or check `PRBLM_BUILDER_PAGE_MODELS`. |
-| New sections don't appear in the Content tab | Save the page first (use **Save draft now** in the banner) — the Content tab only shows saved sections. |
-| "Couldn't save automatically — your layout isn't saved yet" | Wagtail's auto-save was refused (often another tab saved a newer version). Click **Save draft**; reload first if Wagtail says the page changed. |
-| "This page is still called 'Untitled page N'" when publishing | The page still has the placeholder title from **Save draft now** — click **Rename it**, or **Publish anyway**. |
-| Sections added or deleted in the Content tab don't show in the Layout tab | On Wagtail 7.0 (no auto-save) save the page first — the bar on the Layout tab offers **Save draft now**. |
-| `/admin/page-builder/page/<id>/` opens the page editor | Expected: the separate full-screen builder was removed — use the **Layout** tab. |
-| "Section N (…): … — the plugin couldn't fill in this new section" when saving | A section added in the Layout tab whose demo content fails one of the block's rules (often a required snippet chooser and no snippets yet). The section is named; remove it, or save a draft and complete it on the Content tab (Wagtail 7.0 checks drafts fully — add it from the Content tab instead). |
+| No builder on a page type | Its StreamField isn't called `body` → set `PRBLM_BUILDER_FIELD_NAMES`, or check `PRBLM_BUILDER_PAGE_MODELS`. |
+| Where did the title (or another Content field) go? | The sidebar's **Page** tab: the page's fields that aren't sections. |
+| A red message: "The builder couldn't connect to this Wagtail version's section editor" | It couldn't find Wagtail's StreamField editor — usually a Wagtail version newer than this plugin supports. The sections are shown in Wagtail's own editor instead; edit and save them as usual, and check for a prblm-builder update. |
+| `/admin/page-builder/page/<id>/` opens the page editor | Expected: the builder is part of the page editor (its Content tab). |
+| Save/Publish is refused and the editor opens a section | That section has a field Wagtail doesn't accept — often demo content that couldn't fill a required field (e.g. a snippet chooser with no snippets yet). Fill it in, or remove the section. On Wagtail 8.1+ a draft may leave required fields empty. |
 | A sidebar card says "Needs your content before publishing" | Its demo content can't pass the block's validation (the tooltip names the field). Add it and fill that field in, or give the block a `preview_value` / create the missing snippet. |
-| A red bar: "Layout changes can't be saved on this Wagtail version" | The Layout tab couldn't find Wagtail's page edit form around it — usually a Wagtail version newer than this plugin supports. Arrange sections in the Content tab and check for a prblm-builder update. |
 | A section from an old version no longer shows "Not edited yet" | Expected since 1.0 for sections filled in before 0.7: they count as edited. Fill them in or leave them — nothing else changes. |
 | Paste is greyed out in the right-click menu | Copy a section first — copy & paste work within the same page. |
+| Undo puts back more (or less) text than I expected | Undo goes back one field at a time: a pause of about a second, or moving to another field, ends a step. |
 | Wagtail's preview doesn't seem to show a new section | It was added where you dropped it — scroll the preview. On a long page it's often below the visible part. |
 
 ## Which blocks show up
@@ -48,9 +46,7 @@ can't be previewed are listed at the bottom with the reason — and check the
 | A non-section block (link, button) shows up | It's a top-level option of a page `body` field → hide it with `builder = False` or `PRBLM_BUILDER_EXCLUDE_BLOCKS`. |
 | `PRBLM_BUILDER_EXCLUDE_BLOCKS` has no effect | You used a bare class name (`"LinkBlock"`) — use the StreamField name (`"link"`) or the full path (`"core.blocks.LinkBlock"`). See [Hiding a block](GUIDE.md#hiding-a-block). |
 | My blocks are all listed under "Other" | Give them a `group` (`class Meta: group = "Heroes"`) — see [Groups](GUIDE.md#groups). |
-| No ⚙ button on my block's sections | List the fields in the block's `Meta.builder_settings` (only choice, on/off and short-text fields are shown). |
-| My block's settings still show in the Content tab | Add `BuilderSettingsMixin` to the block to move them into Wagtail's collapsed settings area. |
-| ⚙ fields show in the Content tab as well | Wagtail older than 8.1 has no collapsed settings area for blocks; both places work. |
+| No "Section settings" when editing my block's sections | List the fields in the block's `Meta.builder_settings`. |
 | `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True` changes nothing | Hard-refresh the admin (Ctrl+Shift+R). Two columns apply to StructBlock forms; a plain text/rich-text block has a single field. |
 
 ## Previews and the canvas
@@ -70,7 +66,7 @@ can't be previewed are listed at the bottom with the reason — and check the
 | A library or CDN script must load before mine / with `defer` / as a module | Order the list (it's the load order) and use dict entries — see [Scripts and stylesheets](GUIDE.md#scripts-and-stylesheets). |
 | White header text invisible above the canvas | With `PRBLM_BUILDER_CANVAS_OVERLAP = False` a transparent fixed header is stacked on white — give it a background under `.prblm-canvas`, or leave the overlap on (the default) so it lies over the first section. |
 | Analytics count page views from the editor | Previews render your template: skip tracking tags with `{% if not prblm_preview %}` or `request.is_prblm_preview` — see [docs/PREVIEWS.md](https://github.com/prblmcodes/prblm-builder/blob/main/docs/PREVIEWS.md#keep-analytics-and-seo-tags-out-of-previews). |
-| `PRBLM_BUILDER_ADMIN_TWEAKS` seems to do nothing | Look in the **page editor**: Layout tab width and the "Block library" button in the top-right header. If that button never appears even with `True`, please open an issue. |
+| `PRBLM_BUILDER_ADMIN_TWEAKS` seems to do nothing | Look in the **page editor**: the builder's width and the "Block library" button in the top-right header. If that button never appears even with `True`, please open an issue. |
 | Full-width tab / header link broke after a Wagtail upgrade | Set `PRBLM_BUILDER_ADMIN_TWEAKS = False` and open an issue. |
 
 ## Demo content and the Block library
@@ -83,7 +79,7 @@ can't be previewed are listed at the bottom with the reason — and check the
 | A "Builder placeholders" image collection appeared | Placeholder images shaped for banners / logos / photos, created when no library image fits a demo field. Delete them any time, or set `PRBLM_BUILDER_PLACEHOLDER_IMAGES = False`. |
 | My `preview_value` has no image and the section still saves | Expected — missing fields are filled from real content or generated (images: a fitting library image or placeholder). |
 | A block is listed under "Couldn't preview … doesn't pass the block's validation" | Even with the gaps filled, its demo content fails one of its own rules (the field is named). Usually a required field the plugin can't fill (e.g. a required image with placeholders off). |
-| A "Not edited yet" section shows generic text though the block is used on my site now | Expected — a section is filled once, when added. Edit it in the Content tab (or remove it and add it again to get today's best content). |
+| A "Not edited yet" section shows generic text though the block is used on my site now | Expected — a section is filled once, when added. Edit it (✎ on the section), or remove it and add it again to get today's best content. |
 | A block always shows under "Couldn't preview: … This field is required" | A field with a pattern no common value fits — give the block a `preview_value`. |
 | "Preview unavailable: …" or a block under "Couldn't preview: Error while rendering" | The block's template raised an error (its type and message are shown). The full traceback is logged to the `prblm_builder` logger (warning level) — make sure your `LOGGING` shows it. |
 | `PRBLM_BUILDER_PLACEHOLDER_IMAGES` does nothing | Expected when your image library has images — it only applies to an empty library. |

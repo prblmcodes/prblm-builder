@@ -1,14 +1,14 @@
 # Feature guide
 
 Everything prblm-builder does, one feature at a time. New here? Do the
-[Quick start](../README.md#quick-start) first — it gets the Layout tab working in a few
+[Quick start](../README.md#quick-start) first — it gets the builder working in a few
 minutes; then come back for what you need.
 
-1. [Using the Layout tab](#1-using-the-layout-tab)
+1. [Using the builder](#1-using-the-builder)
 2. [Which blocks show up](#2-which-blocks-show-up) — groups, hiding blocks
 3. [The Block library](#3-the-block-library)
 4. [Demo content](#4-demo-content) — `preview_value`, descriptions, where demo content comes from
-5. [Section settings (⚙)](#5-section-settings-)
+5. [Section settings](#5-section-settings)
 6. [Previews that match your site](#6-previews-that-match-your-site) — CSS, JS, preview template, several sites
 7. [Built-in blocks (optional)](#7-built-in-blocks-optional) — 21 sections, Builder page, Theme, Headers & Footers
 8. [A complete setup for an existing site](#8-a-complete-setup-for-an-existing-site)
@@ -19,30 +19,37 @@ minutes; then come back for what you need.
 Every setting: [SETTINGS.md](SETTINGS.md). Problems: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 Copy-paste code for each feature: [EXAMPLES.md](EXAMPLES.md).
 
-## 1. Using the Layout tab
+## 1. Using the builder
 
-Open any page in the editor: the **Layout** tab opens first. The left sidebar lists the
+Open any page in the editor: the **Content** tab is the builder. The left sidebar lists the
 sections you can add; the right side is the page, rendered at desktop width and scaled to
-fit.
+fit. There is no separate tab for the words and images: you edit a section right there.
 
 ### Arrange sections
 
 - **Add:** drag a section from the sidebar onto the page, or click it to add it at the end.
 - **Move, duplicate, delete:** hover a section for its toolbar (drag handle, up / down,
-  copy, duplicate, delete), or right-click it for the same actions plus **Paste above /
-  below**.
+  ✎ edit, copy, duplicate, delete), or right-click it for the same actions plus **Paste
+  above / below**.
 - **Copy & paste:** **Copy** in the toolbar or Ctrl/⌘+C on a selected section; paste with
   the right-click menu or Ctrl/⌘+V (below the selected one) — within the same page.
-- **Undo / redo:** Ctrl/⌘+Z and Ctrl/⌘+Shift+Z.
-- **Save:** with Wagtail's own **Save draft / Publish** — the arrangement saves with the
-  page, nothing extra. After saving, the editor reopens the tab you saved from (if the save
-  failed, the tab with the error).
+- **Undo / redo:** Ctrl/⌘+Z and Ctrl/⌘+Shift+Z — for moving sections and for what you type
+  (one step per field: a pause of about a second, or moving to another field, ends a step).
+- **Save:** with Wagtail's own **Save draft / Publish**. The builder works on Wagtail's own
+  form, so a page saves exactly as it would without the plugin; Wagtail's auto-save (8.1+)
+  and its "unsaved changes" warning see every change. A new page works the same way —
+  there's nothing to save first.
 - **What next:** while saved sections still hold demo text, a bar above the page says so —
-  "2 sections still have demo text" — with **Fill them in**, which opens the Content tab.
+  "2 sections still have demo text" — with **Fill them in**, which opens the first one.
 
 ### Edit what a section says
 
-- Words and images are edited in the normal **Content** tab.
+- Click **✎** in the section's toolbar, double-click the section, or right-click it →
+  **Edit…**. The sidebar shows that section's fields (Wagtail's own form for it, so
+  choosers, rich text and lists work as usual) and widens; drag the divider to make it
+  wider or narrower — your browser remembers both widths.
+- The canvas updates **as you type**. **Back** returns to the list of sections; there's
+  nothing to confirm or cancel (undo is there if you need it).
 - A new section starts with demo content (see [Demo content](#4-demo-content)). Until you
   change it, the canvas marks it **"Not edited yet"**, so placeholder text isn't published
   by accident. It's filled once, when you add it — sections already on a page are never
@@ -50,28 +57,14 @@ fit.
 - Generated demo text is neutral and says what goes where ("Section heading", "Button
   label"), so it's easy to spot. The Block library and sidebar thumbnails shorten long
   text; the canvas shows the full text, exactly as it will be saved.
-- **Layout and Content stay in sync.** On a saved page, after you add, remove or move
-  sections, opening the Content tab waits for Wagtail's auto-save ("Saving your layout
-  changes…") and reloads the editor on the Content tab with the new sections. The other
-  way round too: after you add, delete, move or edit sections in the Content tab, opening
-  the Layout tab shows "Updating the layout…" until the auto-save is done, then the canvas
-  shows the page as it now is. **Wagtail 7.0 has no auto-save:** there, a bar says to save
-  (**Save draft now**), and both tabs are up to date after saving. Content-tab
-  edits show on the canvas when you switch back. ⚙ settings update the Content tab at once,
-  and the other way round.
-- **A new page** (not saved yet) works too. Sections you add appear in the Content tab
-  **after the first save** — a banner offers **Save draft now**; without a title it fills in
-  "Untitled page 23". Publishing a page that still has that title asks first, in a
-  dialog in the middle of the screen: **Rename it** (opens the title field) or **Publish
-  anyway**. With
-  Wagtail's auto-save off (`WAGTAIL_AUTOSAVE_INTERVAL = 0`) every page works this way. If a
-  save fails (e.g. a required field is empty), your arrangement is kept.
+- If a save is refused (a required field is empty, a value isn't valid), the editor opens
+  the section with the problem — or the **Page** tab, if it's a page field.
 
-### Section settings (⚙)
+### Section settings
 
-Sections with settings (background, anchor ID…) have a ⚙ button in their toolbar: a small
-panel, checked as you type, the canvas updates at once. Developers choose which fields
-appear — see [Section settings](#5-section-settings-).
+Sections with settings (background, anchor ID…) show them under **Section settings**, below
+their other fields when you edit them; backgrounds are colour swatches. Developers choose
+which fields appear — see [Section settings](#5-section-settings).
 
 ### The sidebar
 
@@ -84,12 +77,13 @@ appear — see [Section settings](#5-section-settings-).
   A–Z, unused last), groups by the total use of their blocks — on a multi-site project,
   that site's pages. `PRBLM_BUILDER_BLOCK_ORDER = "alpha"` keeps A–Z.
 - **Fold** a group (or a whole kind) with the arrow next to it; your browser remembers it.
-- **Page tab:** on **Builder pages** it chooses the header and footer. On your own page
-  types it says where the header and footer on the canvas really come from, so nobody
-  edits the wrong thing: **built into this page type** (its own code decides — change it in
-  the page's content), **your site's shared header/footer** (the file name is shown for
-  developers), a header/footer from **Page builder → Headers / Footers** (with a link), or
-  **none**.
+- **Page tab:** the page's own fields that aren't sections — its title, and any other
+  field the Content tab had (an intro, a second StreamField…). On **Builder pages** it also
+  chooses the header and footer. On your own page types it says where the header and
+  footer on the canvas really come from, so nobody edits the wrong thing: **built into
+  this page type** (its own code decides — change it in the page's content), **your site's
+  shared header/footer** (the file name is shown for developers), a header/footer from
+  **Page builder → Headers / Footers** (with a link), or **none**.
 
 ### On the canvas
 
@@ -104,17 +98,16 @@ appear — see [Section settings](#5-section-settings-).
 - **Previews don't navigate:** links do nothing when clicked; script buttons (menus,
   accordions) still work.
 - **Wider preview** (bottom right) hides the sidebar; drag the divider to resize it.
-- **Wagtail's preview panel** follows the Layout tab as you work — a new section appears
-  where you dropped it, so on a long page scroll the preview to see it.
+- **Wagtail's preview panel** works alongside — it shows the page as Wagtail renders it.
 
 ### Two-column forms
 
-The built-in blocks' forms (Content tab, Headers, Footers, Theme) show short fields two per
-row and long ones full width. For your own blocks too: `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True`.
+The built-in blocks' forms (the section editor, Headers, Footers, Theme) show short fields
+two per row and long ones full width. For your own blocks too: `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True`.
 
 ## 2. Which blocks show up
 
-The Layout palette and the Block library list the **top-level blocks of your page
+The builder's palette and the Block library list the **top-level blocks of your page
 `body` fields** — the sections an editor can actually place. Blocks used only *inside*
 other blocks (links, buttons, cards…) or only in non-page StreamFields never appear.
 A block also needs its own `template` to be shown (it's what the preview renders).
@@ -197,7 +190,7 @@ admin) — if a block still shows up, check the entry against the table above.
 
 Blocks that error or show nothing with demo content are listed in a collapsed
 **"Couldn't preview"** section at the bottom of the Block library, with the reason. They
-stay available in the Layout palette — hide them with one of the options above if they
+stay available in the palette — hide them with one of the options above if they
 aren't sections.
 
 ## 3. The Block library
@@ -210,12 +203,17 @@ with a live preview, grouped into *Built-in blocks* and *Your site's blocks*. Ad
   with the reason (e.g. a required field the demo content can't fill).
 - **Filter** All / Used on pages / Not used yet; each card says (top right) which
   published pages use the block — handy for spotting blocks nobody uses.
-- **Search, kind pills, folding and order** work like the Layout sidebar.
+- **Where each example comes from** is written under its preview: **Example from:
+  ⟨page⟩** (a link to that page's editor) when it shows real content from a published
+  page; **Example written in the block's code** for a block's `preview_value`; **Built-in
+  example** for the built-in blocks; or **Placeholder — publish a page that uses this block
+  to show real content here.**
+- **Search, kind pills, folding and order** work like the builder's sidebar.
 - **Several Wagtail Sites:** the **Preview as** tabs at the top show the previews in that
   site's styles and count only that site's pages ("All sites" counts everywhere; a dropdown
   above 5 sites). Hidden with one Site.
-- `PRBLM_BUILDER_LIBRARY_SCOPE = "all"` also lists page types that don't have the Layout
-  tab; `PRBLM_BUILDER_DEMO = False` turns the library off.
+- `PRBLM_BUILDER_LIBRARY_SCOPE = "all"` also lists page types that don't have the
+  builder; `PRBLM_BUILDER_DEMO = False` turns the library off.
 
 The plugin's other menu items — **Theme**, **Headers**, **Footers** — come with the
 [built-in blocks](#7-built-in-blocks-optional).
@@ -245,7 +243,7 @@ them too:
   name one; the plugin picks a fitting image. A block that overrides
   **`get_preview_value()`** instead is used the same way.
 - **`description`** shows under the block's name in the Block library and as a tooltip in
-  the Layout sidebar (and is searchable). The built-in blocks have descriptions.
+  the builder's sidebar (and is searchable). The built-in blocks have descriptions.
 
 ### Where demo content comes from
 
@@ -255,9 +253,11 @@ has something:
 1. **The block's `preview_value`** (or its own `get_preview_value()`) — what the
    developer chose; it may be partial.
 2. **Real content of the same block** — the fullest use of the same block class on a
-   **published** page (the one with the most filled fields, then images, then length) (whatever it's called on that page type). Only sections someone
-   actually edited, never the plugin's own untouched demo sections, and only content that
-   passes the block's validation. Fields that section left empty **stay empty** (empty is
+   **published** page (the one with the most filled fields, then images, then length),
+   whatever it's called on that page type. Only content someone wrote: never the plugin's
+   own untouched demo sections, and from a demo section someone partly edited only the
+   fields they changed (the rest are filled by the next steps). Only content that passes
+   the block's validation. Fields that section left empty **stay empty** (empty is
    a valid choice for an optional field), and its images are used as they are.
    Drafts are never used — they may be unfinished or not meant to be seen yet. As soon as
    a page is published, unpublished or deleted, previews and new sections use the new best
@@ -288,18 +288,18 @@ has something:
 
 Finally the whole value is checked with the block's own `clean()`; a field that fails falls
 back a step. A block whose demo content still can't pass (e.g. a required snippet the site
-has none of yet) is marked **"Needs your content before publishing"** in the Layout sidebar.
-You can still add it: Save/Publish checks the arranged sections like Wagtail checks the
-Content tab and names the section and field that need filling in (on newer Wagtail a draft
-may leave required fields empty, as in the Content tab).
+has none of yet) is marked **"Needs your content before publishing"** in the sidebar.
+You can still add it: Wagtail checks it on Save/Publish like any section, and the editor
+opens it so you can fill in what's missing (on Wagtail 8.1+ a draft may leave required
+fields empty).
 
-## 5. Section settings (⚙)
+## 5. Section settings
 
 Some fields are about *how* a section looks rather than *what it says* — background,
-anchor ID, a "compact" switch. List them in the block's `Meta.builder_settings` and they
-get a **⚙ button** on the section in the Layout tab, with a small settings panel (choices,
-on/off switches and short text; background choices of light / muted / dark / brand show
-as colour swatches). The built-in blocks already do this for their background and anchor ID.
+anchor ID, a "compact" switch. List them in the block's `Meta.builder_settings` and the
+section editor shows them together under **Section settings**, below the section's other
+fields (background choices of light / muted / dark / brand show as colour swatches). The
+built-in blocks already do this for their background and anchor ID.
 
 ```python
 from prblm_builder.mixins import BuilderSettingsMixin   # optional, see below
@@ -312,21 +312,16 @@ class PromoBlock(BuilderSettingsMixin, blocks.StructBlock):
 
     class Meta:
         template = "blocks/promo.html"
-        builder_settings = ["background", "compact"]   # ← shown in the ⚙ panel
+        builder_settings = ["background", "compact"]   # ← under "Section settings"
 ```
 
-- `builder_settings` alone gives you the ⚙ panel. Adding **`BuilderSettingsMixin`** also
-  moves those fields into Wagtail's collapsed **settings** area of the block in the Content
-  tab (Wagtail 8.1 `form_layout`), so editors aren't distracted by them there. On older
-  Wagtail the mixin does nothing: the fields show in both places, and either one works.
-- Changes save with the page. Only fields you changed in the ⚙ panel are sent; if the
-  same field was also changed in the Content tab, the Layout tab's change wins.
-- Each value is checked by its own field as you type (e.g. an invalid anchor ID, a number
-  above its `max_value`) and the message shows under it; only valid values are applied.
-  Number fields (`IntegerBlock`, `DecimalBlock`, `FloatBlock`) get a number box with their
-  limits. A dropdown with a `default` has no empty choice.
-- Choosers, rich text and nested blocks aren't shown in the ⚙ panel — edit those in the
-  Content tab.
+- They're ordinary fields of the block's form: they save with the page and Wagtail checks
+  them like any other field.
+- Adding **`BuilderSettingsMixin`** also puts those fields in Wagtail's collapsed
+  **settings** area of the block's form (Wagtail 8.1 `form_layout`) wherever Wagtail shows
+  that form — e.g. if the builder ever falls back to Wagtail's own StreamField editor. On
+  older Wagtail the mixin does nothing.
+- Changing only settings doesn't count as editing a section: it stays "Not edited yet".
 
 ## 6. Previews that match your site
 
@@ -533,7 +528,7 @@ python manage.py migrate
 Then use the blocks in one (or both) of these ways.
 
 **1. The ready-made "Builder page" (no code).** In the admin, *Add child page* → **Builder
-page**. It has all 21 blocks and a Layout tab, and renders as a complete page: a header,
+page**. It has all 21 blocks and the builder, and renders as a complete page: a header,
 your sections, a footer (each page chooses which — see
 [Headers & footers](#headers--footers)). To render it inside your own site layout instead,
 create a template at `prblm_builder/blocks/builder_page.html` in your templates folder.
@@ -702,8 +697,8 @@ Which one shows where:
 
 | Where | Header / footer shown |
 |---|---|
-| **Builder page** | Its own choice, in the **Layout** tab → sidebar **Page** tab (one dropdown each): **Site default**, any header/footer by name, **My site's own** (your `PRBLM_BUILDER_HEADER_TEMPLATE` / `_FOOTER_TEMPLATE`, shown only when set), or **None**. The canvas shows your choice right away. |
-| **Layout canvas of your other page types** | Your `PRBLM_BUILDER_HEADER/FOOTER_TEMPLATE` if set, otherwise the site default, otherwise nothing. |
+| **Builder page** | Its own choice, in the builder's sidebar → **Page** tab (one dropdown each): **Site default**, any header/footer by name, **My site's own** (your `PRBLM_BUILDER_HEADER_TEMPLATE` / `_FOOTER_TEMPLATE`, shown only when set), or **None**. The canvas shows your choice right away. |
+| **The canvas of your other page types** | Your `PRBLM_BUILDER_HEADER/FOOTER_TEMPLATE` if set, otherwise the site default, otherwise nothing. |
 | **Your own templates** (optional) | Wherever you add the tags below. |
 
 ```django
@@ -765,7 +760,7 @@ Then:
    StreamField, run `makemigrations` + `migrate`, and add `{% prblm_assets %}` to your
    `base.html` so they're styled on the live site — see
    [Built-in blocks → Enable](#enable), way 2.
-3. Restart the server, open a page in the editor: the **Layout** tab opens first.
+3. Restart the server, open a page in the editor: the builder is its first tab (**Content**).
 4. Open **Page builder → Block library** to check every block previews correctly. Blocks
    that can't be previewed are listed at the bottom with the reason.
 
@@ -774,7 +769,7 @@ Good to know:
 - Paths in `PRBLM_BUILDER_PREVIEW_CSS` / `_JS` are what you'd write in `{% static '…' %}`.
   They're linked as `/static/…`, so they load in the canvas, Wagtail's preview panel and on
   Builder pages whatever host name your Wagtail **Site** record has.
-- **Your blocks need a `template`** to appear in the Layout palette and Block library.
+- **Your blocks need a `template`** to appear in the palette and Block library.
 - **Demo content** for a new section is chosen field by field: the block's
   `preview_value` (it may leave fields out), real content of the same block on a published
   page, the field's default, then neutral placeholder text ("Section heading"). See
@@ -789,22 +784,26 @@ Good to know:
 
 ## 9. How it works
 
-- **Edits the draft.** Like Wagtail's own editor, the Layout tab shows and builds on the
-  page's latest draft (revision), not only what's published.
+- **Edits the draft.** The builder is part of Wagtail's editor, so it shows and builds on
+  the page's latest draft (revision), not only what's published.
 - **No block list.** It asks each page model's StreamField which blocks it allows
   (`PRBLM_BUILDER_FIELD_NAMES`, default `body`). Models, templates and static files are
   found the normal Django/Wagtail way, so no paths need configuring.
-- **Auto-attach.** On startup it adds the Layout tab to each enabled page model's editor
-  and wraps its form, so your models need no code changes. A page type that inherits from
-  another enabled page type gets its own editor, with its own fields. Anything that fails
-  (a page type, a hook, a preview) is logged to the `prblm_builder` logger.
-- **Ride-along save.** The Layout tab writes the arrangement into hidden fields on the
-  edit form; on Save/Publish the form rebuilds the StreamField in that order. Existing
-  blocks keep their content; new ones get demo content; duplicates copy their source.
-  Blocks added or deleted in the Content tab are respected.
+- **Auto-attach.** On startup it puts the builder in each enabled page model's editor — in
+  the tab that holds the StreamField (normally *Content*), which becomes the first tab; the
+  tab's other fields move to the builder's **Page** tab — and wraps its form, so your
+  models need no code changes. A page type that inherits from another enabled page type
+  gets its own editor, with its own fields. Anything that fails (a page type, a hook, a
+  preview) is logged to the `prblm_builder` logger.
+- **Wagtail's own form.** The canvas drives Wagtail's StreamField editor (the same
+  JavaScript as without the plugin): adding, moving, duplicating and deleting sections
+  happen there, and the section editor in the sidebar *is* that form, one section at a
+  time. Save/Publish save it as Wagtail always does. If the builder can't connect to it
+  (an unknown future Wagtail), it says so and shows Wagtail's own StreamField editor.
 - **Remembers its own demo content.** Each section it fills is recorded (a small table)
-  with a fingerprint of its content: until someone changes it, it shows "Not edited yet"
-  and it's never borrowed as "real content" for other demos. When a page is deleted, the
+  with a fingerprint of its content, field by field: until someone changes it, it shows
+  "Not edited yet" and it's never borrowed as "real content" for other demos — and once
+  someone changes part of it, only the fields they changed are borrowed. When a page is deleted, the
   records of its sections go too (unless another page — e.g. a copy — still has them);
   `python manage.py prblm_builder_cleanup` clears any leftovers (`--dry-run` to see how
   many).
@@ -818,8 +817,8 @@ Good to know:
 
 ## 10. What the plugin adds to your admin
 
-- A **Layout** tab (first) in the editor of every enabled page type, and a **Block library**
-  button in its header.
+- The builder, in the first tab (normally **Content**) of the editor of every enabled page
+  type, and a **Block library** button in its header.
 - A **Page builder** section in the admin sidebar (Block library; with the built-in
   blocks app also Theme, Headers, Footers). The plugin's version ("prblm-builder v1.0.0")
   is at the foot of its menu — mention it when reporting a problem.

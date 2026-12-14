@@ -164,72 +164,22 @@ KIND_SHORT = {KIND_BUILTIN: "Built-in", KIND_SITE: "Your site's"}
 BACKGROUND_KEYS = {"light", "muted", "dark", "brand"}
 
 
-def settings_schema(block):
-    """What the ⚙ popover shows for a block: ``[{name, label, help, kind, …}]`` for each
-    field in ``Meta.builder_settings`` that the popover can edit (choice, on/off, short
-    text). Empty when the block has no settings."""
+def swatch_choices(block):
+    """``{field: [choice, …]}`` for the block's ⚙ setting fields (``Meta.builder_settings``)
+    whose choices are backgrounds (light / dark / brand…): the section editor shows those
+    as colour swatches."""
     from wagtail import blocks as wb
 
     from .mixins import builder_setting_names
 
-    out = []
+    out = {}
     for name in builder_setting_names(block):
         child = block.child_blocks[name]
-        field = {"name": name, "label": str(child.label or name.replace("_", " ").title()),
-                 "help": str(getattr(child.meta, "help_text", "") or "")}
         if isinstance(child, wb.ChoiceBlock):
-            choices = [[str(k), str(v)] for k, v in child.field.choices if k not in ("", None)]
-            default = child.get_default()
-            # A dropdown with a default doesn't offer an empty "—" choice.
-            field.update(kind="choice", choices=choices, swatches={k for k, _v in choices} <= BACKGROUND_KEYS,
-                         required=bool(child.required) or default not in (None, ""))
-        elif isinstance(child, wb.BooleanBlock):
-            field.update(kind="boolean")
-        elif isinstance(child, (wb.IntegerBlock, wb.FloatBlock, wb.DecimalBlock)):
-            field.update(kind="number", required=bool(child.required),
-                         min=_number(getattr(child.field, "min_value", None)),
-                         max=_number(getattr(child.field, "max_value", None)),
-                         step="1" if isinstance(child, wb.IntegerBlock) else "any")
-        elif isinstance(child, (wb.CharBlock, wb.TextBlock, wb.URLBlock, wb.EmailBlock)):
-            field.update(kind="text", max_length=getattr(child.field, "max_length", None),
-                         required=bool(child.required))
-        else:
-            continue  # choosers, rich text, nested blocks: edit those in the Content tab
-        out.append(field)
+            keys = [str(k) for k, _v in child.field.choices if k not in ("", None)]
+            if keys and set(keys) <= BACKGROUND_KEYS:
+                out[name] = keys
     return out
-
-
-def _number(value):
-    try:
-        return None if value is None else float(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def check_setting(block, name, raw):
-    """``None`` if ``raw`` is a valid value for ⚙ setting ``name`` of ``block``, else the
-    error message (the block's own validation)."""
-    from django.core.exceptions import ValidationError
-
-    from .mixins import builder_setting_names
-    if name not in builder_setting_names(block):
-        return "Unknown setting."
-    child = block.child_blocks[name]
-    try:
-        child.clean(child.to_python(raw))
-    except ValidationError as exc:
-        return " ".join(exc.messages)
-    except (TypeError, ValueError):
-        return "Enter a valid value."
-    return None
-
-
-def settings_values(block, raw_value):
-    """Current settings of a stored section: ``{name: value}`` from its raw value."""
-    from .mixins import builder_setting_names
-    if not isinstance(raw_value, dict):
-        return {}
-    return {n: raw_value.get(n) for n in builder_setting_names(block)}
 
 
 def _split_kinds(pairs):
@@ -247,12 +197,6 @@ def palette_sections(stream_block):
         if groups:
             out.append((kind, groups))
     return out
-
-
-def _library_stream_blocks():
-    """The StreamBlocks the Block library draws from (``PRBLM_BUILDER_LIBRARY_SCOPE``)."""
-    for _model, _field, stream_block in _library_sources():
-        yield stream_block
 
 
 def _library_sources():
@@ -315,11 +259,6 @@ def all_blocks():
     for (name, builtin), block in sorted(library_blocks().items(), key=lambda kv: kv[0][1]):
         out.setdefault(name, block)
     return out
-
-
-def grouped_all_blocks():
-    """Grouped previewable blocks across the whole project (for the demo page)."""
-    return _group(all_blocks().items())
 
 
 def library_sections():

@@ -1,9 +1,10 @@
-/* prblm-builder — foldable groups (Block library + Layout sidebar).
+/* prblm-builder — foldable groups (Block library + builder sidebar).
    Any [data-fold="key"] button folds every [data-fold-body="key"] on the page, so a group
    folded in the sidebar is also hidden in the preview column. Remembered per browser. */
 (function () {
   "use strict";
-  var STORE = "prblm-builder:folded:" + (document.body.getAttribute("data-fold-store") || "default");
+  var holder = document.querySelector("[data-fold-store]");
+  var STORE = "prblm-builder:folded:" + ((holder && holder.getAttribute("data-fold-store")) || "default");
   var state = {};
   try { state = JSON.parse(window.localStorage.getItem(STORE) || "{}") || {}; } catch (e) { state = {}; }
 

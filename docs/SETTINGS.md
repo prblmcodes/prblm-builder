@@ -6,7 +6,7 @@ StreamField and renders previews unstyled. After changing a setting, restart the
 (`runserver` does this automatically) and hard-refresh the admin page.
 
 - [Previews — make the canvas look like your site](#previews--make-the-canvas-look-like-your-site)
-- [Which pages get the Layout tab](#which-pages-get-the-layout-tab)
+- [Which pages get the builder](#which-pages-get-the-builder)
 - [Block visibility](#block-visibility)
 - [New blocks and demo content](#new-blocks-and-demo-content)
 - [Admin integration](#admin-integration)
@@ -31,11 +31,11 @@ StreamField and renders previews unstyled. After changing a setting, restart the
 | `PRBLM_BUILDER_CANVAS_OVERLAP` | `True` | Sections overlap on the canvas where they overlap on the live page: a **transparent** fixed/absolute header lies over the first section, and a section pulled up or down by a **negative margin** covers its neighbour. `False`: everything stacked (nothing is cut off either way). Per site: `"canvas_overlap"` in a `PRBLM_BUILDER_PREVIEW_SITES` profile. See [Overlapping headers and sections](GUIDE.md#overlapping-headers-and-sections). |
 | `PRBLM_BUILDER_REDUCE_MOTION` | `True` | Animations and transitions finish instantly in previews (they're still pictures). Previews always have `class="prblm-canvas"` on `<html>`. See [Animations](GUIDE.md#animations-and-scroll-effects). |
 
-## Which pages get the Layout tab
+## Which pages get the builder
 
 | Setting | Default | What it does |
 |---|---|---|
-| `PRBLM_BUILDER_FIELD_NAMES` | `["body"]` | StreamField name(s) to build on, in priority order — e.g. `["body", "content"]`. A model gets the tab if it has one of these. |
+| `PRBLM_BUILDER_FIELD_NAMES` | `["body"]` | StreamField name(s) to build on, in priority order — e.g. `["body", "content"]`. A model gets the builder if it has one of these. |
 | `PRBLM_BUILDER_PAGE_MODELS` | `None` | `None` = every page model with a matching field. Or limit it: `["home.StandardPage", "blog.BlogPage"]`. |
 
 ## Block visibility
@@ -44,8 +44,8 @@ StreamField and renders previews unstyled. After changing a setting, restart the
 |---|---|---|
 | `PRBLM_BUILDER_EXCLUDE_BLOCKS` | `[]` | Hide blocks from the palette + Block library. Each entry is either the block's **name in the StreamField** (`"link"`) or the **full import path of its class** (`"core.blocks.LinkBlock"`, also hides subclasses). A bare class name like `"LinkBlock"` does **not** work — see [Hiding a block](GUIDE.md#hiding-a-block). |
 | `PRBLM_BUILDER_EXCLUDE_TEMPLATE_PREFIXES` | `()` | Hide blocks whose template path starts with one of these (e.g. `("emails/",)` for email-only blocks). |
-| `PRBLM_BUILDER_LIBRARY_SCOPE` | `"builder"` | What the Block library lists: `"builder"` = the same blocks as the Layout palette; `"all"` = top-level blocks of every StreamField on **any page type**, also ones without the Layout tab (not snippets, settings or menu apps — their blocks aren't page sections). |
-| `PRBLM_BUILDER_BLOCK_ORDER` | `"usage"` | Order of blocks and groups in the Layout sidebar and Block library: `"usage"` = most used on published pages first; `"alpha"` = A–Z. |
+| `PRBLM_BUILDER_LIBRARY_SCOPE` | `"builder"` | What the Block library lists: `"builder"` = the same blocks as the builder's palette; `"all"` = top-level blocks of every StreamField on **any page type**, also ones without the builder (not snippets, settings or menu apps — their blocks aren't page sections). |
+| `PRBLM_BUILDER_BLOCK_ORDER` | `"usage"` | Order of blocks and groups in the builder's sidebar and Block library: `"usage"` = most used on published pages first; `"alpha"` = A–Z. |
 | `PRBLM_BUILDER_DEMO` | `True` | `False` turns the Block library off (its menu item, header link and page). |
 
 A block can also hide itself — see [Hiding a block](GUIDE.md#hiding-a-block).
@@ -61,14 +61,14 @@ A block can also hide itself — see [Hiding a block](GUIDE.md#hiding-a-block).
 
 | Setting | Default | What it does |
 |---|---|---|
-| `PRBLM_BUILDER_ADMIN_TWEAKS` | `True` | Two extras in the **page editor** that rely on Wagtail admin internals. Set `False` if a Wagtail upgrade breaks them — the Layout tab and saving keep working. See the table below. |
+| `PRBLM_BUILDER_ADMIN_TWEAKS` | `True` | Two extras in the **page editor** that rely on Wagtail admin internals. Set `False` if a Wagtail upgrade breaks them — the builder and saving keep working. See the table below. |
 | `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` | `False` | `True` = your **own** blocks' fields use the two-column layout too (short fields side by side, long ones full width; one column on narrow screens). The built-in blocks and the Theme page always use it. |
 
 What `PRBLM_BUILDER_ADMIN_TWEAKS` changes (in the page editor only — not the Block library page or the canvas itself):
 
 | | `True` (default) | `False` |
 |---|---|---|
-| Layout tab width | Stretches to the full editor width (while the preview / comments side panel is closed) | Wagtail's normal form width (~840px) |
+| Builder width | Stretches to the full editor width (while the preview / comments side panel is closed) | Wagtail's normal form width (~840px) |
 | "Block library" button | Shown in the editor's top-right header, next to the preview / comments icons | Not shown (still reachable from **Page builder → Block library**) |
 
 ## Built-in blocks

@@ -127,9 +127,9 @@ def placeholder_images():
 
 
 def admin_tweaks():
-    """Editor niceties that hook into Wagtail admin internals: the full-width Layout tab
+    """Editor niceties that hook into Wagtail admin internals: the full-width builder
     and the 'Block library' link in the editor header. Turn off if a Wagtail upgrade
-    breaks them. (The Layout tab and saving work either way.)"""
+    breaks them. (The builder and saving work either way.)"""
     return bool(_get("PRBLM_BUILDER_ADMIN_TWEAKS", True))
 
 

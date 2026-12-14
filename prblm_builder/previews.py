@@ -119,8 +119,9 @@ _DEFAULTS = {}
 
 
 def matches_default(block, name, stored_prep):
-    """Does a section without a seeded-section record (e.g. added in the Content tab) still
-    hold exactly the block's default or its ``preview_value``? Then nobody has filled it in."""
+    """Does a section without a seeded-section record (e.g. added before the plugin kept
+    them) still hold exactly the block's default or its ``preview_value``? Then nobody has
+    filled it in."""
     if stored_prep is None:
         return False
     from .registry import block_key
@@ -134,18 +135,19 @@ def matches_default(block, name, stored_prep):
     return _content(block, stored_prep) in _DEFAULTS[key]
 
 
-def is_unedited(block, name, stored_prep, page_id=None, section_id=None):
+def is_unedited(block, name, stored_prep, page_id=None, section_id=None, record=None):
     """True if a stored section still holds the demo content it was seeded with — i.e. an
     editor hasn't changed it yet. Sections the plugin filled are recorded
-    (``SeededSection``): their content is compared with the recorded hash. Others (added
-    in the Content tab) count as unedited while they still equal the block's default or
-    ``preview_value``."""
+    (``SeededSection``; pass ``record`` — ``(hash, field hashes)`` — when it's already
+    loaded): their content is compared with the recorded hash. Others (e.g. added by code)
+    count as unedited while they still equal the block's default or ``preview_value``."""
     if stored_prep is None:
         return False
     from . import demo
-    recorded = demo.seeded_hash(section_id)
-    if recorded is not None:
-        return demo.content_hash(block, stored_prep) == recorded
+    if record is None:
+        record = demo.seeded_record(section_id)
+    if record is not None:
+        return demo.content_hash(block, stored_prep) == record[0]
     return matches_default(block, name, stored_prep)
 
 
@@ -161,15 +163,6 @@ def explicit_preview_value(block):
         return None
 
 
-def demo_value(block, name="", prefer_real=True):
-    """Demo content for a new section of ``block`` — see ``demo.build`` (field by field:
-    preview_value → real content of the same block → defaults → neutral generated content).
-    ``prefer_real=False`` skips real content."""
-    from . import demo
-    return demo.build(block, name, real=prefer_real)[0]
-
-
-# ---------------------------------------------------------------- iframe frame
 def _url(path):
     return path if path.startswith(("http://", "https://", "//", "/")) else static(path)
 

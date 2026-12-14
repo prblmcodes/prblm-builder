@@ -32,6 +32,9 @@
     .bl-usage li{margin:2px 0}
     .bl-usage a{color:#1d4f8a}
     .bl-unused{color:#7a3f00}
+    .bl-source{margin:0;padding:8px 14px;border-top:1px solid #e5e7eb;font-size:12.5px;color:#475569;background:#fafbfc}
+    .bl-source a{color:#1d4f8a;font-weight:600}
+    .bl-source-placeholder{color:#7a3f00}
     .bl-origin{font-size:11px;color:#475569}
     .bl-filter{display:inline-flex;gap:2px;margin:12px 0 0;padding:3px;background:#f1f2f6;border-radius:9px}
     .bl-filter button{border:0;background:transparent;padding:6px 11px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:600;color:#55555c;cursor:pointer}
@@ -162,6 +165,12 @@
               </div>
               <div class="bl-frame-wrap"><iframe class="bl-frame" scrolling="no" loading="lazy" title="{{ b.label }}"
                    data-src="{{ preview_url }}?block={{ b.name }}&demo=1&trim=1{% if b.builtin %}&builtin=1{% endif %}{{ site_param }}"></iframe></div>
+              <p class="bl-source bl-source-{{ b.source }}">
+                {% if b.source == "builtin" %}Built-in example
+                {% elif b.source == "preview" %}Example written in the block's code{% if b.source_page %}, with the rest from: <a href="{{ b.source_page.url }}" target="_blank" rel="noopener">{{ b.source_page.title }}</a>{% endif %}
+                {% elif b.source == "real" %}Example from: <a href="{{ b.source_page.url }}" target="_blank" rel="noopener">{{ b.source_page.title }}</a>
+                {% else %}Placeholder — publish a page that uses this block to show real content here.{% endif %}
+              </p>
             </article>
           {% endfor %}
           </div>

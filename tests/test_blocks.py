@@ -11,8 +11,9 @@ from wagtail.models import Page
 
 from prblm_builder import previews, registry
 from prblm_builder.blocks import builder_blocks
-from prblm_builder.layout import reconcile
+from tests.helpers import config, editor_url, seed
 from tests.testapp.models import BlocksPage
+
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -231,12 +232,12 @@ class BuilderIntegrationTests(TestCase):
 
     def test_new_builtin_section_is_seeded_and_unedited(self):
         _f, sb = registry.stream_block_for(BlocksPage)
-        seeded = reconcile(sb, [], [{"type": "faq", "id": "f1", "new": True}], [])
+        seeded = seed(sb, "faq", "f1")
         self.assertEqual(seeded[0]["value"]["heading"], "Frequently asked questions")
         page = BlocksPage(title="Blocks", slug="blocks-" + uuid.uuid4().hex[:5])
         page.body = json.dumps(seeded)
         Page.objects.get(depth=1).add_child(instance=page)
-        r = self.client.get(reverse("prblm_builder:builder", args=[page.id]) + "?embed=1")
-        self.assertTrue(r.context["sections"][0]["unedited"])
+        r = self.client.get(editor_url(page.id))
+        self.assertEqual(config(r)["unedited"], ["f1"])
         self.assertTrue(previews.is_unedited(sb.child_blocks["faq"], "faq",
                                              seeded[0]["value"], page.pk, "f1"))

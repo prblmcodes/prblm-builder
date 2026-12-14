@@ -5,14 +5,14 @@ from wagtail.admin.menu import Menu, MenuItem, SubmenuMenuItem
 from . import views
 
 app_name = "prblm_builder"
-# Layout editing lives in the page editor's "Layout" tab (see panels.LayoutBuilderPanel),
-# so there's no standalone builder: the ``builder`` view is the Layout tab's canvas
-# (``?embed=1``); opened on its own it redirects to the page editor.
+# The builder is the page editor's "Content" tab (see panels.LayoutBuilderPanel); these
+# views serve it (previews, new sections) and the Block library. ``builder`` /
+# ``builder_new`` are old addresses that now redirect.
 urlpatterns = [
     path("layout-new/", views.builder_new, name="builder_new"),
     path("demo/", views.demo, name="demo"),
     path("preview/", views.preview, name="preview"),
-    path("check-setting/", views.check_setting, name="check_setting"),
+    path("new-section/", views.new_section, name="new_section"),
     path("page/<int:page_id>/", views.builder, name="builder"),
 ]
 
@@ -103,15 +103,3 @@ def form_columns_js():
     return format_html('<script src="{}?v={}" data-site-blocks="{}" defer></script>',
                        static("prblm_builder/form-columns.js"), version(),
                        "1" if cfg.site_block_columns() else "0")
-
-
-@hooks.register("after_publish_page")
-def warn_placeholder_title(request, page):
-    """A page published while still called "Untitled page 12" (the placeholder "Save draft
-    now" fills in) gets a reminder to rename it."""
-    import re
-
-    from django.contrib import messages
-    if request is not None and re.fullmatch(r"Untitled page \d+", (page.title or "").strip()):
-        messages.warning(request, f"\u201c{page.title}\u201d was published with its placeholder "
-                                  f"title. Rename it in the Content tab.")

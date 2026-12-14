@@ -93,7 +93,7 @@ def builder_page_options(request, page, model):
 
 @hooks.register("prblm_builder_swatch_colors")
 def theme_swatch_colors(request):
-    """The ⚙ background swatches show this site's Theme colours."""
+    """The background swatches (Section settings) show this site's Theme colours."""
     from . import theme
     values = theme.values_for(request)
     return {

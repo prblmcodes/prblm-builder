@@ -185,8 +185,8 @@ class SocialChoiceBlock(blocks.ChoiceBlock):
 
 class SectionBlock(BuilderSettingsMixin, blocks.StructBlock):
     """Base for the built-in sections. Their ``background`` and ``anchor_id`` are layout
-    settings: edited from the ⚙ button in the Layout tab, and kept in Wagtail's collapsed
-    settings area in the Content tab."""
+    settings: shown under "Section settings" in the builder's section editor, and kept in
+    Wagtail's collapsed settings area of the block's form."""
 
     class Meta:
         group = "Built-in"

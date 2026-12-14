@@ -1,9 +1,9 @@
 """Helpers for your own blocks.
 
-``Meta.builder_settings = ["background", "anchor_id"]`` on a StructBlock makes those
-fields editable from the ⚙ button on the section in the Layout tab. Add
-:class:`BuilderSettingsMixin` to also tuck them into Wagtail's collapsed "settings" area
-in the Content tab::
+``Meta.builder_settings = ["background", "anchor_id"]`` on a StructBlock groups those
+fields under "Section settings" when the section is edited in the builder (backgrounds as
+colour swatches). Add :class:`BuilderSettingsMixin` to also tuck them into Wagtail's
+collapsed "settings" area of the block's form (Wagtail 8.1+)::
 
     from prblm_builder.mixins import BuilderSettingsMixin
 
@@ -27,7 +27,7 @@ def builder_setting_names(block):
 class BuilderSettingsMixin:
     """Put ``Meta.builder_settings`` fields in Wagtail's collapsed settings area (Wagtail
     8.1 ``form_layout``), unless the block sets its own ``form_layout``. On older Wagtail
-    (no settings area) it does nothing: the fields stay in the Content tab too."""
+    (no settings area) it does nothing: the fields stay with the block's other fields."""
 
     def get_form_layout(self):
         if BlockGroup is not None and getattr(self.meta, "form_layout", None) is None:

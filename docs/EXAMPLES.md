@@ -10,7 +10,7 @@ Install first with the [Quick start](../README.md#quick-start); every setting is
 - [1. A page model the builder picks up](#1-a-page-model-the-builder-picks-up)
 - [2. A simple block: template, description, preview value](#2-a-simple-block-template-description-preview-value)
 - [3. A block that isn't a section (hidden from the palette)](#3-a-block-that-isnt-a-section-hidden-from-the-palette)
-- [4. A section with layout settings (⚙)](#4-a-section-with-layout-settings-)
+- [4. A section with layout settings](#4-a-section-with-layout-settings)
 - [5. Reuse the built-in link block](#5-reuse-the-built-in-link-block)
 - [6. Built-in blocks next to your own](#6-built-in-blocks-next-to-your-own)
 - [7. Your blocks on the ready-made Builder page](#7-your-blocks-on-the-ready-made-builder-page)
@@ -23,7 +23,7 @@ Install first with the [Quick start](../README.md#quick-start); every setting is
 
 ## 1. A page model the builder picks up
 
-A page model with a **StreamField named `body`** gets the **Layout** tab automatically —
+A page model with a **StreamField named `body`** gets the builder automatically —
 no mixin, no registration. Each block that has a **template** becomes a section you can drag
 onto the canvas.
 
@@ -53,8 +53,9 @@ class ArticlePage(Page):
 <div class="paragraph">{{ value }}</div>
 ```
 
-What editors get: **Layout** opens first (drag, reorder, duplicate, copy / paste, ⚙
-settings), the **Content** tab is Wagtail's normal editor, and both save with the page.
+What editors get: the **Content** tab is the builder (drag, reorder, duplicate, copy /
+paste, edit a section's fields in the sidebar with the canvas updating as they type); the
+title is in the sidebar's **Page** tab; Save draft / Publish save it all.
 
 ## 2. A simple block: template, description, preview value
 
@@ -78,7 +79,7 @@ class HeadingBlock(blocks.CharBlock):
 
 - **`template`** is required — it's what the canvas and the Block library render.
 - **`description`** (Wagtail 6.4+) shows in the Block library and as a tooltip in the
-  Layout sidebar, and is searchable.
+  builder's sidebar, and is searchable.
 - **`preview_value`** (Wagtail 6.4+) is the content used for the sidebar thumbnail, the
   Block library, and as the starting content when the block is added to a page. It may
   leave fields out (the `PromoBlock` below has no image): missing fields come from real
@@ -113,12 +114,12 @@ the ones that are also offered at the top level. You can also hide blocks from s
 `PRBLM_BUILDER_EXCLUDE_BLOCKS = ["button", "myapp.blocks.ButtonLinkBlock"]` (by name, or by
 full class path — see [Hiding a block](GUIDE.md#hiding-a-block)).
 
-## 4. A section with layout settings (⚙)
+## 4. A section with layout settings
 
 Some fields are about *how* a section looks, not *what it says*: a background, an anchor
-ID, a "compact" switch. List them in `Meta.builder_settings` and they get a **⚙** button on
-the section in the Layout tab. Add `BuilderSettingsMixin` to also move them into Wagtail's
-collapsed **settings** area in the Content tab.
+ID, a "compact" switch. List them in `Meta.builder_settings` and the section editor shows
+them together under **Section settings**. Add `BuilderSettingsMixin` to also put them in
+Wagtail's collapsed **settings** area of the block's form (Wagtail 8.1+).
 
 ```python
 from wagtail import blocks
@@ -166,16 +167,15 @@ Use the settings in the template like any other field:
 
 Good to know:
 
-- The ⚙ panel shows **choices, on/off switches and short text** fields. Choosers, rich
-  text and nested blocks stay in the Content tab.
-- A change in the ⚙ panel shows on the canvas at once and also updates the same field in
-  the Content tab (and the other way round).
-- **`group`** puts the block under its own heading ("Marketing") in the Layout sidebar and
+- They're ordinary fields: any kind of field works, Wagtail checks them on save, and the
+  canvas updates as you change them. Changing only settings keeps a demo section "Not
+  edited yet".
+- **`group`** puts the block under its own heading ("Marketing") in the builder's sidebar and
   the Block library.
 - Colour **swatches**: the four background names `light / muted / dark / brand` show as
   swatches; for the built-in blocks they use your Theme's colours, for your own blocks just
   the names (your CSS decides what "dark" means).
-- **Two-column fields** in the Content tab are always on for the built-in blocks; turn them
+- **Two-column fields** in the section editor are always on for the built-in blocks; turn them
   on for your own blocks with `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True`.
 
 ## 5. Reuse the built-in link block
@@ -265,7 +265,7 @@ class HomePage(Page):
 - Run `python manage.py makemigrations` after adding `builder_blocks()` — Wagtail records a
   page's allowed blocks in your app's migrations. (Plugin upgrades that change the built-in
   blocks may add another small "Alter field" migration; it never changes your content.)
-- The Layout sidebar lists **Built-in blocks** and **Your site's blocks** separately.
+- The builder's sidebar lists **Built-in blocks** and **Your site's blocks** separately.
 - On your live pages, the built-in blocks need their CSS: add `{% prblm_assets %}` to your
   `base.html` (see [8](#8-header-and-footer-in-your-base-template)). The canvas and Wagtail's
   preview panel use the same page template, so they need it too.

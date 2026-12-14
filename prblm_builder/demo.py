@@ -886,46 +886,95 @@ def describe_error(err):
 
 
 # --------------------------------------------------------------------------- real content
-def content_hash(block, prep):
-    """A stable hash of a section's content — ⚙ settings left out (changing them doesn't
-    "edit" a section), ids and rich-text keys normalised."""
-    from .mixins import builder_setting_names
-    from .previews import _canon
-    data = _canon(prep)
-    skip = set(builder_setting_names(block))
-    if skip and isinstance(data, dict):
-        data = {k: v for k, v in data.items() if k not in skip}
+def _hash(data):
     return hashlib.sha1(json.dumps(data, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def record_seeded(section_id, block, prep):
-    """Remember that the plugin filled section ``section_id`` with demo content, so it's
-    never borrowed as real content and shows "Not edited yet" until someone changes it."""
+def content_hash(block, prep):
+    """A stable hash of a section's content — ⚙ settings left out (changing them doesn't
+    "edit" a section), ids and rich-text keys normalised."""
+    from .previews import _content
+    return _hash(_content(block, prep))
+
+
+def field_hashes(block, prep):
+    """``{field name: hash}`` for each content field of a struct section (``{}`` for other
+    blocks) — tells which fields still hold their demo content once others were edited."""
+    from .previews import _content
+    data = _content(block, prep)
+    if not isinstance(data, dict) or not isinstance(block, blocks.StructBlock):
+        return {}
+    return {name: _hash(value) for name, value in data.items()}
+
+
+def seeded_info(block, prep):
+    """``{"hash", "fields"}`` of demo content just given to a new section (sent back with
+    the page's save: see ``forms.LayoutBuilderForm``)."""
+    return {"hash": content_hash(block, prep), "fields": field_hashes(block, prep)}
+
+
+def record_seeded_hashes(section_id, value_hash, fields=None):
+    """Remember that section ``section_id`` was filled with demo content of these hashes,
+    so it's never borrowed as real content and shows "Not edited yet" until changed."""
     try:
         from .models import SeededSection
         SeededSection.objects.update_or_create(
-            section_id=str(section_id), defaults={"value_hash": content_hash(block, prep)})
+            section_id=str(section_id),
+            defaults={"value_hash": value_hash,
+                      "field_hashes": {str(k): str(v) for k, v in (fields or {}).items()}})
     except Exception:
         pass
 
 
+def record_seeded(section_id, block, prep):
+    """``record_seeded_hashes`` for a section filled with ``prep`` (its stored value)."""
+    info = seeded_info(block, prep)
+    record_seeded_hashes(section_id, info["hash"], info["fields"])
+
+
 def seeded_hashes():
+    """``{section id: (hash, field hashes)}`` of every recorded section (cached)."""
     def load():
         from .models import SeededSection
-        return dict(SeededSection.objects.values_list("section_id", "value_hash"))
+        return {sid: (h, f or {}) for sid, h, f in
+                SeededSection.objects.values_list("section_id", "value_hash", "field_hashes")}
     return _cached("seeded", load, depends=("seeded",)) or {}
 
 
-def seeded_hash(section_id):
-    """The hash a seeded section had when the plugin filled it, or ``None``."""
-    if not section_id:
-        return None
+def seeded_records(section_ids):
+    """``{section id: (hash, field hashes)}`` for these ids — one query, not cached (a
+    record saved a moment ago counts at once)."""
+    ids = [str(i) for i in section_ids if i]
+    if not ids:
+        return {}
     try:
         from .models import SeededSection
-        row = SeededSection.objects.filter(section_id=str(section_id)).values_list("value_hash", flat=True).first()
-        return row
+        rows = SeededSection.objects.filter(section_id__in=ids).values_list(
+            "section_id", "value_hash", "field_hashes")
+        return {sid: (h, f or {}) for sid, h, f in rows}
     except Exception:
-        return None
+        return {}
+
+
+def seeded_record(section_id):
+    """``(hash, field hashes)`` a seeded section had when the plugin filled it, or ``None``."""
+    return seeded_records([section_id]).get(str(section_id)) if section_id else None
+
+
+
+
+def _without_demo_fields(block, value, prep, fields):
+    """A partly edited demo section as borrowable content: a dict without the fields that
+    still hold their demo content (they fall through to default / generated), or ``None``
+    when nothing real is left."""
+    if not fields or not isinstance(block, blocks.StructBlock):
+        return value
+    current = field_hashes(block, prep)
+    keep = {name: value[name] for name in block.child_blocks
+            if name in value and not (name in fields and current.get(name) == fields[name])}
+    from .mixins import builder_setting_names
+    content = [n for n in keep if n not in builder_setting_names(block)]
+    return keep if content else None
 
 
 def _score(block, prep):
@@ -1007,18 +1056,37 @@ def _index():
                         except Exception:
                             continue
                         sid = str(child.id)
+                        value = child.value
                         if sid in seeded:
-                            if content_hash(child.block, prep) == seeded[sid]:
+                            recorded, fields = seeded[sid]
+                            if content_hash(child.block, prep) == recorded:
                                 continue                      # the plugin's own, never edited
+                            # Partly edited: only the fields someone changed count as real.
+                            value = _without_demo_fields(child.block, value, prep, fields)
+                            if value is None:
+                                continue
+                            if value is not child.value:
+                                prep = {k: v for k, v in prep.items() if k in value}
                         elif matches_default(child.block, child.block_type, prep):
                             continue
                         score = _score(child.block, prep)
-                        cands.setdefault(key, []).append((score, child.value, page))
+                        cands.setdefault(key, []).append((score, value, page))
         for key in cands:
             cands[key].sort(key=lambda t: t[0], reverse=True)
             cands[key] = [(v, p) for _s, v, p in cands[key][:8]]
         return {"candidates": cands, "usage": usage}
     return _cached("index", build, depends=("content", "seeded")) or {"candidates": {}, "usage": {}}
+
+
+def _complete(block, name, value):
+    """A partly edited demo section (a plain dict of its real fields) with the rest filled
+    in the usual way — what a demo built from it will hold."""
+    if type(value) is dict:
+        try:
+            return block.normalize(_pick(block, name, MISSING, value, {"seed": name or ""}))
+        except Exception:
+            return value
+    return value
 
 
 def real_instance(name, block):
@@ -1029,7 +1097,7 @@ def real_instance(name, block):
         return None, None
     key = block_key(name, block)
     for value, page in _index()["candidates"].get(key, []):
-        ok = _cached(("valid", key, id(value)), lambda v=value: problem(block, v) is None,
+        ok = _cached(("valid", key, id(value)), lambda v=value: problem(block, _complete(block, name, v)) is None,
                      depends=("content", "seeded"))
         if ok:
             return value, page
@@ -1082,3 +1150,20 @@ def build(block, name="", real=True):
     except Exception:
         value = block.normalize(block.get_default())
     return validated(block, name, value), page
+
+
+def source(block, name=""):
+    """Where the demo content of ``block`` comes from, for the Block library's cards:
+    ``(kind, page)`` — kind ``"builtin"`` (a built-in block's own example), ``"preview"``
+    (the developer's ``preview_value``; ``page`` when real content fills fields it leaves
+    out), ``"real"`` (content of a published page: ``page``) or ``"placeholder"``."""
+    from .registry import is_builtin
+    preview = preview_value_raw(block)
+    if is_builtin(block) and preview is MISSING:
+        return "builtin", None
+    _value, page = real_instance(name, block)
+    if preview is not MISSING:
+        return "preview", page
+    if page is not None:
+        return "real", page
+    return "placeholder", None

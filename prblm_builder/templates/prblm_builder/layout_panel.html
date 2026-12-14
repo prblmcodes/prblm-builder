@@ -1,421 +1,140 @@
-{% load i18n %}
-{% comment %}Wagtail caps editor content at .w-form-width (840px); let the Layout tab
-use the full width — but ONLY when no side panel (preview / comments / checks) is open,
-so an open preview panel shrinks the canvas to sit beside it instead of being overlaid.{% endcomment %}
+{% load wagtailadmin_tags prblm_builder_tags %}{% if builder_ok %}
+{% comment %}Must run before Wagtail's StreamField scripts (they load at the end of the page):
+it lets the builder find the StreamField's JavaScript object on every supported Wagtail.{% endcomment %}
+<script src="{% prblm_static 'prblm_builder/stream-hook.js' %}"></script>
+<link rel="stylesheet" href="{% prblm_static 'prblm_builder/builder.css' %}">
+{% comment %}Fields the sidebar's "Page" tab writes into (builder_layout_panels): kept in the form, hidden.{% endcomment %}
 <style>[data-prblm-page-option]{display:none !important}</style>
-<style>
-/* "Publish with a placeholder title?" — a centred modal over a dark backdrop. */
-.prblm-publish-ask{width:min(480px,calc(100vw - 32px));padding:0;border:0;border-radius:12px;overflow:hidden;
-  background:#fff;color:#1f2330;box-shadow:0 24px 64px rgba(0,0,0,.45)}
-.prblm-publish-ask::backdrop{background:rgba(15,18,30,.62)}
-.prblm-publish-ask__bar{height:6px;background:#f2a900}
-.prblm-publish-ask__body{padding:22px 24px 20px}
-.prblm-publish-ask h2{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:19px;line-height:1.3}
-.prblm-publish-ask h2 svg{flex:none;width:26px;height:26px;color:#c98600}
-.prblm-publish-ask p{margin:0 0 20px;font-size:15px;line-height:1.5;color:#3d4150}
-.prblm-publish-ask__actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
-.prblm-tab-cover{position:absolute;inset:0;z-index:30;background:var(--w-color-surface-page,#fff)}
-.prblm-tab-cover p{position:sticky;top:35vh;margin:80px 0 0;text-align:center;font-size:16px;color:var(--w-color-text-meta,#5a5a66)}
-</style>
-<script>
-(function () {
-  // Reopen the tab you saved from (Layout comes first, so a reload would otherwise always
-  // land on it). Set as the URL hash before Wagtail's tabs start, so nothing flashes; a
-  // failed save then still switches to the tab holding the error (below).
-  var KEY = "prblm-builder:tab";
-  try {
-    var saved = JSON.parse(window.sessionStorage.getItem(KEY) || "null");
-    window.sessionStorage.removeItem(KEY);
-    if (saved && saved.tab && Date.now() - saved.t < 30000 && !location.hash) {
-      history.replaceState(history.state, "", location.pathname + location.search + "#" + saved.tab);
-    }
-  } catch (e) {}
-  if (window.__prblmTabMemory) return;
-  window.__prblmTabMemory = true;
-  document.addEventListener("submit", function (e) {
-    var form = e.target;
-    if (!form || !form.querySelector || !form.querySelector(".prblm-layout-panel")) return;
-    var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"][aria-controls^="tab-"]'));
-    var cur = tabs.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0];
-    if (!cur || cur === tabs[0]) return;               // the first tab opens anyway
-    try {
-      window.sessionStorage.setItem(KEY, JSON.stringify({ tab: cur.getAttribute("aria-controls"), t: Date.now() }));
-    } catch (e2) {}
-  }, true);
-})();
-</script>
-{% if admin_tweaks %}<style>.editor-view:not(.side-panel-open) .w-form-width:has(.prblm-layout-panel){max-width:none}</style>{% endif %}
+{% if admin_tweaks %}<style>.editor-view:not(.side-panel-open) .w-form-width:has(.pb-root){max-width:none}</style>{% endif %}
+<div class="pb-root" data-fold-store="palette" data-demo-url="{{ demo_url }}"{% if admin_tweaks %} data-admin-tweaks{% endif %}>
+  {{ builder_config|json_script:"pb-config" }}
+  <div class="pb-alert" role="alert" hidden>
+    <strong>The builder couldn't connect to this Wagtail version's section editor.</strong>
+    The page's sections are listed in the sidebar to edit them the normal way; check for a
+    prblm-builder update.
+  </div>
+  <div class="pb-wrap">
+    <aside class="pb-palette" aria-label="Builder sidebar">
+      {% comment %}Not role="tab": Wagtail's own tabs script takes every tab in the editor for its own.{% endcomment %}
+      <div class="pb-tabs" role="group" aria-label="Sidebar">
+        <button type="button" id="pb-tabbtn-sections" aria-controls="pb-tab-sections" aria-pressed="true" data-tab="sections">Sections</button>
+        <button type="button" id="pb-tabbtn-page" aria-controls="pb-tab-page" aria-pressed="false" data-tab="page">Page</button>
+      </div>
 
-{% if demo_url and admin_tweaks %}
-{% comment %}Add a 'Block library' link (opens in a new tab) to the editor header's
-top-right strip, next to the preview / checks / comments toggles.{% endcomment %}
-<script>
-(function () {
-  function inject() {
-    var toggle = document.querySelector("[data-side-panel-toggle]");
-    var strip = toggle && toggle.parentElement;
-    if (!strip) return false;
-    if (strip.querySelector(".pb-lib-link")) return true;
-    var a = document.createElement("a");
-    a.className = "pb-lib-link button button-secondary button-small";
-    a.href = "{{ demo_url }}"; a.target = "_blank"; a.rel = "noopener";
-    a.title = "Open the block library in a new tab";
-    a.setAttribute("aria-label", "Block library (opens in a new tab)");
-    a.style.cssText = "display:inline-flex;align-items:center;gap:6px;margin-right:8px;white-space:nowrap";
-    a.innerHTML = '<svg class="icon" aria-hidden="true" width="16" height="16"><use href="#icon-grip"></use></svg><span>Block library</span>';
-    strip.insertBefore(a, strip.firstChild);
-    return true;
-  }
-  var n = 0;
-  (function go() {
-    if (inject()) return;
-    if (n++ > 25) {
-      if (window.console) console.warn("prblm-builder: Wagtail's [data-side-panel-toggle] wasn't found — no Block library link in the editor header (PRBLM_BUILDER_ADMIN_TWEAKS).");
-      return;
-    }
-    setTimeout(go, 150);
-  })();
-})();
-</script>
-{% endif %}
-{% if restore %}{{ restore|json_script:"pb-restore" }}
-{% comment %}Re-submit the arrangement with the next save even if the Layout tab isn't
-opened again (the builder updates these same inputs when it is).{% endcomment %}
-<input type="hidden" name="_pb_layout" value="{{ restore.layout }}">
-<input type="hidden" name="_pb_initial" value="{{ restore.initial }}">{% endif %}
-<div class="prblm-layout-panel" style="width:100%" data-field-name="{{ field_name }}">
-  {% comment %}Shown only if this Wagtail version renders the editor in a way the Layout tab
-  can't save through (no edit form around it): see the check script below.{% endcomment %}
-  <div class="prblm-cant-save" role="alert" hidden
-       style="margin:0 0 12px;padding:12px 16px;border-radius:8px;background:#fdecec;border:1px solid #e8a3a3;color:#7a1010;font-size:14px">
-    <strong>Layout changes can't be saved on this Wagtail version.</strong>
-    The Layout tab couldn't find the page's edit form, so Save draft / Publish wouldn't
-    include the arrangement. Arrange sections in the <strong>Content</strong> tab for now,
-    and check for a prblm-builder update.
+      <div class="pb-tabpanel" id="pb-tab-sections" role="region" aria-labelledby="pb-tabbtn-sections">
+        <p class="pb-palette-title">Add a section</p>
+        <input type="search" id="pb-search" class="pb-search" placeholder="Search sections…" autocomplete="off" aria-label="Search sections">
+        {% if show_kinds %}
+        <div class="pb-kinds" role="group" aria-label="Show sections" data-kind-filter>
+          <button type="button" data-kind="all" aria-pressed="true">All</button>
+          {% for kind in palette %}<button type="button" data-kind="{{ kind.key }}" aria-pressed="false">{{ kind.short }}</button>{% endfor %}
+        </div>
+        {% endif %}
+        <div id="pb-palette-list">
+          {% for kind in palette %}
+          <div class="pb-pkind" data-kind-block="{{ kind.key }}">
+            {% if show_kinds %}<div class="pb-fold-head pb-pkind-head"><p class="pb-pkind-title">{{ kind.kind }}</p>{% include "prblm_builder/_fold_button.html" with key=kind.key label=kind.kind %}</div>{% endif %}
+            <div data-fold-body="{{ kind.key }}">
+            {% for group in kind.groups %}
+            <div class="pb-pgroup" data-group>
+              <div class="pb-fold-head"><p class="pb-pgroup-title">{{ group.group }}</p>{% include "prblm_builder/_fold_button.html" with key=group.key label=group.group %}</div>
+              <div class="pb-pgroup-items" data-fold-body="{{ group.key }}">
+              {% for b in group.blocks %}
+                <div class="pb-pitem{% if b.incomplete %} pb-pitem--incomplete{% endif %}" data-type="{{ b.type }}" data-label="{{ b.label }}"
+                     data-search="{{ b.label|lower }} {{ b.type }} {{ b.description|lower }}" title="{% if b.description %}{{ b.description }} — {% endif %}{% if b.incomplete %}Can't be filled in automatically ({{ b.incomplete }}): complete it before publishing. {% endif %}Drag onto the page, or click to add">
+                  <div class="pb-thumb">
+                    <iframe class="pb-thumb-frame" tabindex="-1" scrolling="no" title="{{ b.label }} preview"
+                            data-src="{{ preview_url }}?{{ context_param }}&block={{ b.type }}&trim=1"></iframe>
+                  </div>
+                  <span class="pb-pitem-name"><span class="pb-grip" aria-hidden="true">&#8942;&#8942;</span>{{ b.label }}</span>
+                  {% if b.incomplete %}<span class="pb-pitem-note">Needs your content before publishing</span>{% endif %}
+                </div>
+              {% endfor %}
+              </div>
+            </div>
+            {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="pb-tabpanel pb-pagetab" id="pb-tab-page" role="region" aria-labelledby="pb-tabbtn-page" hidden>
+        {% for child, identifier in page_panels %}
+          {% panel id_prefix=self.prefix id=identifier classname=child.classes|join:' ' attrs=child.attrs heading=child.heading heading_size="label" icon=child.icon id_for_label=child.id_for_label is_required=child.is_required %}
+            {% component child %}
+          {% endpanel %}
+        {% endfor %}
+        {% for opt in page_options %}
+          <div class="pb-opt">
+            {% if opt.choices %}
+            <label class="pb-opt-label" for="pb-opt-{{ opt.name }}">{{ opt.label }}</label>
+            <select id="pb-opt-{{ opt.name }}" class="pb-opt-select" data-option="{{ opt.name }}" data-chrome="{{ opt.chrome|default:'' }}">
+              {% for c in opt.choices %}<option value="{{ c.value }}" data-set="{{ c.set_json }}"{% if c.value == opt.value %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+            </select>
+            {% else %}
+            <p class="pb-opt-label">{{ opt.label }}</p>
+            <p class="pb-opt-info">{{ opt.info }}</p>
+            {% if opt.hint %}<p class="pb-opt-help">{{ opt.hint }}</p>{% endif %}
+            {% endif %}
+            {% if opt.help %}<p class="pb-opt-help">{{ opt.help }}</p>{% endif %}
+            {% if opt.manage_url %}<a class="pb-opt-link" href="{{ opt.manage_url }}" target="_blank" rel="noopener">{{ opt.manage_label|default:"Manage" }} ↗</a>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="pb-tabpanel pb-edit" id="pb-tab-edit" role="region" aria-labelledby="pb-edit-title" hidden>
+        <div class="pb-edit-head">
+          <button type="button" class="pb-edit-back" data-pb-back aria-label="Back to the section list">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+            <span>Back</span>
+          </button>
+          <h2 class="pb-edit-title" id="pb-edit-title" data-pb-edit-title></h2>
+        </div>
+        <div class="pb-edit-body">
+          {% if stream_panel %}{% component stream_panel %}{% endif %}
+        </div>
+        <div class="pb-edit-settings" data-pb-settings hidden>
+          <h3 class="pb-edit-sub">Section settings</h3>
+        </div>
+      </div>
+    </aside>
+
+    <div class="pb-divider" title="Drag to resize"><span></span></div>
+
+    <main class="pb-stage">
+      {% if builder_config.pageId %}{% comment %}Saved pages only: a new page is all demo content while it's built.{% endcomment %}
+      <div class="pb-fill-hint" id="pb-fill-hint" role="status" hidden>
+        <span data-pb-fill-text></span>
+        <button type="button" class="pb-btn pb-btn-primary" data-pb-fill>Fill them in</button>
+      </div>
+      {% endif %}
+      <div class="pb-page">
+        {% if header_src or page_options %}
+          <div class="pb-chrome" data-chrome="header" data-chrome-base="{{ chrome_base }}&chrome=header"{% if not header_src %} hidden{% endif %}><iframe class="pb-chrome-frame" data-src="{{ header_src }}" scrolling="no" title="Site header"></iframe></div>
+        {% endif %}
+        <div class="pb-sections" id="pb-canvas">
+          <div class="pb-empty" id="pb-empty">
+            <strong>Start building the page</strong>
+            <span>Drag a section here, or click one in the list on the left.</span>
+            <span>Then click ✎ on a section (or double-click it) to edit its words and images.</span>
+          </div>
+        </div>
+        {% if footer_src or page_options %}
+          <div class="pb-chrome" data-chrome="footer" data-chrome-base="{{ chrome_base }}&chrome=footer"{% if not footer_src %} hidden{% endif %}><iframe class="pb-chrome-frame" data-src="{{ footer_src }}" scrolling="no" title="Site footer"></iframe></div>
+        {% endif %}
+      </div>
+    </main>
+    <button type="button" class="pb-expand"></button>
   </div>
-  {% comment %}Shown after any layout change: new sections can only be edited in the
-  Content tab once the page is saved (the Content tab is Wagtail's own editor).{% endcomment %}
-  <div class="prblm-save-banner" role="status" {% if not restore %}hidden{% endif %}
-       data-placeholder-title="{{ placeholder_title }}"
-       style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 12px;padding:12px 16px;border-radius:8px;background:#fff7e6;border:1px solid #f3c58a;color:#5b3a00;font-size:14px">
-    <span style="flex:1;min-width:240px" data-pb-banner-text>
-      {% if restore %}<strong>The page wasn't saved.</strong> Your layout is kept — fix the errors shown, then save again.
-      {% else %}<strong>Layout changed.</strong> Save the page to edit the new sections' words and images in the <strong>Content</strong> tab.{% endif %}
-    </span>
-    <button type="button" class="button button-small" data-pb-save-now>Save draft now</button>
-  </div>
-  {% if builder_url %}
-    <p class="help" style="margin:0 0 10px;color:#5a5a66;font-size:13px">
-      Drag sections to arrange this page — reorder, add from the left, or remove.
-      Edit each section's words and images in the <strong>Content</strong> tab.
-      Your changes are saved when you <strong>Save draft</strong> or <strong>Publish</strong>
-      the page (the buttons at the bottom) — there's nothing extra to save here.
-    </p>
-    <iframe src="{{ builder_url }}" title="Layout builder" loading="lazy"
-            style="width:100%;height:80vh;min-height:680px;border:1px solid #e3e3e8;border-radius:8px;background:#fff"></iframe>
-  {% else %}
-    <p style="padding:28px;background:#fafafb;border:1px dashed #e3e3e8;border-radius:8px;color:#5a5a66">
-      Save the page first, then come back to this tab to arrange its layout.
-    </p>
-  {% endif %}
+  <div class="pb-toast" id="pb-toast" role="status" aria-live="polite"></div>
+  <input type="hidden" name="_pb_seeded" value="{{ restore_seeded }}">
+  <input type="hidden" name="_pb_copies" value="{{ restore_copies }}">
 </div>
-<script>
-(function () {
-  /* Is the Layout tab inside Wagtail's edit form? The arrangement saves through hidden
-     fields on that form — if a Wagtail version renders it differently, say so instead of
-     silently losing layout changes. The cosmetic admin tweaks only warn in the console. */
-  var panel = document.querySelector(".prblm-layout-panel");
-  if (!panel) return;
-  var form = panel.closest("form") || document.querySelector("form[data-edit-form]");
-  if (!form || (form.getAttribute("method") || "get").toLowerCase() !== "post") {
-    panel.querySelector(".prblm-cant-save").hidden = false;
-    if (window.console) console.error("prblm-builder: no page edit form around the Layout tab — layout changes can't be saved.");
-  }
-  {% if admin_tweaks %}if (!panel.closest(".w-form-width") && window.console) {
-    console.warn("prblm-builder: Wagtail's .w-form-width wasn't found — the Layout tab keeps the normal editor width (PRBLM_BUILDER_ADMIN_TWEAKS).");
-  }{% endif %}
-})();
-</script>
-<script>
-(function () {
-  var banner = document.querySelector(".prblm-save-banner");
-  if (!banner || banner.dataset.pbBound) return;
-  banner.dataset.pbBound = "1";
-  // Layout is the first tab, so after a failed save open the tab holding the first error
-  // (e.g. an empty title in the Content tab) — as Wagtail would if that tab came first.
-  function openErrorTab() {
-    var bad = document.querySelector('form [aria-invalid="true"]');
-    var panel = bad && bad.closest('[role="tabpanel"]');
-    if (!panel || !panel.id || !panel.hidden) return;   // no error, or its tab is already open
-    var tab = document.getElementById(panel.id.replace(/^tab-/, "tab-label-"));
-    if (tab) tab.click();
-  }
-  // After Wagtail's tabs have initialised.
-  if (document.readyState === "complete") setTimeout(openErrorTab, 0);
-  else window.addEventListener("load", function () { setTimeout(openErrorTab, 0); });
-  // The builder iframe fires this on the editor document after any layout change.
-  var layoutChanged = false, bannerText = banner.querySelector("[data-pb-banner-text]");
-  document.addEventListener("prblm-builder:dirty", function () { banner.hidden = false; layoutChanged = true; });
-  // Wagtail's auto-save can be refused (e.g. another tab saved a newer version): say plainly
-  // that the layout isn't saved yet.
-  document.addEventListener("w-autosave:error", function () {
-    if (!layoutChanged || !bannerText) return;
-    banner.hidden = false;
-    bannerText.innerHTML = "<strong>Couldn't save automatically.</strong> Your layout isn't saved yet — " +
-      "click <strong>Save draft</strong> to keep it.";
-  });
-  // Publishing a page still called "Untitled page 12" (the placeholder "Save draft now"
-  // fills in): ask first — in the page, not with the browser's confirm(), which a browser
-  // answers "Cancel" without showing once "don't allow more dialogs" was ticked.
-  var placeholder = /^Untitled page \d+$/, publishAnyway = false, ask = null;
-  function closeAsk() {
-    if (!ask) return;
-    var d = ask; ask = null;
-    if (d.open && d.close) d.close();
-    d.remove();
-  }
-  function askBeforePublish(btn, title) {
-    closeAsk();
-    // A modal <dialog>: centred, a backdrop that blocks the page, focus kept inside, Esc closes.
-    ask = document.createElement("dialog");
-    ask.className = "prblm-publish-ask";
-    ask.setAttribute("aria-labelledby", "prblm-publish-ask-title");
-    ask.innerHTML = '<div class="prblm-publish-ask__bar"></div><div class="prblm-publish-ask__body">' +
-      '<h2 id="prblm-publish-ask-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg>' +
-      'This page has no real title yet</h2>' +
-      '<p>It\u2019s still called \u201c<strong></strong>\u201d. Visitors and search engines will see this ' +
-      'title. Give it a real one before publishing?</p>' +
-      '<div class="prblm-publish-ask__actions">' +
-      '<button type="button" class="button button-secondary" data-pb-publish>Publish anyway</button>' +
-      '<button type="button" class="button" data-pb-rename>Rename it</button></div></div>';
-    ask.querySelector("strong").textContent = title.value.trim();
-    document.body.appendChild(ask);
-    ask.addEventListener("close", function () { if (ask) { ask.remove(); ask = null; } });
-    ask.addEventListener("click", function (e) { if (e.target === ask) closeAsk(); });   // backdrop
-    ask.querySelector("[data-pb-rename]").addEventListener("click", function () {
-      closeAsk();
-      var panel = title.closest('[role="tabpanel"]');
-      var tab = panel && panel.id && document.getElementById(panel.id.replace(/^tab-/, "tab-label-"));
-      if (tab && panel.hidden) tab.click();
-      setTimeout(function () { title.focus(); title.select(); }, 60);
-    });
-    ask.querySelector("[data-pb-publish]").addEventListener("click", function () {
-      closeAsk();
-      publishAnyway = true;
-      btn.click();
-    });
-    if (ask.showModal) ask.showModal(); else ask.setAttribute("open", "");
-    ask.querySelector("[data-pb-rename]").focus();
-  }
-  document.addEventListener("click", function (e) {
-    var btn = e.target.closest && e.target.closest('button[name="action-publish"]');
-    if (!btn) return;
-    if (publishAnyway) { publishAnyway = false; return; }
-    var t = (btn.form || document).querySelector('[name="title"]');
-    if (t && placeholder.test(t.value.trim())) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      askBeforePublish(btn, t);
-    }
-  }, true);
-  function slugify(s) {
-    return s.toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-");
-  }
-  banner.querySelector("[data-pb-save-now]").addEventListener("click", function () {
-    var form = banner.closest("form") || document.querySelector("form[data-edit-form]");
-    if (!form) return;
-    // A new page can't be saved without a title: fill a placeholder the editor can rename.
-    var title = form.querySelector('[name="title"]');
-    if (title && !title.value.trim()) {
-      title.value = banner.dataset.placeholderTitle;
-      ["input", "change"].forEach(function (t) { title.dispatchEvent(new Event(t, { bubbles: true })); });
-      var slug = form.querySelector('[name="slug"]');
-      if (slug && !slug.value.trim()) slug.value = slugify(banner.dataset.placeholderTitle);
-    }
-    // Use Wagtail's own Save draft button, so its normal checks and hooks run.
-    var save = form.querySelector("button.action-save:not([disabled])");
-    if (save) save.click();
-    else if (form.requestSubmit) form.requestSubmit();
-    else form.submit();
-  });
-})();
-</script>
-<script>
-(function (run) {
-  // The Layout tab comes first, so the rest of the edit form (incl. the Content tab) isn't
-  // in the page yet when this runs — wait for it.
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run);
-  else run();
-})(function () {
-  /* Keep the Layout and Content tabs in step.
-     - A settings field changed in the Content tab updates that section on the canvas.
-     - Existing pages (Wagtail auto-saves them): after sections were added / removed /
-       moved, opening the Content tab waits for the auto-save, then reloads the editor on
-       the Content tab so the new sections are there to edit. After Content-tab edits,
-       opening the Layout tab refreshes the canvas from the auto-saved draft.
-     - New pages and sites without auto-save (e.g. Wagtail 7.0): a bar says to save. */
-  var panel = document.querySelector(".prblm-layout-panel");
-  if (!panel || panel.dataset.pbSyncBound) return;
-  panel.dataset.pbSyncBound = "1";
-  var form = panel.closest("form") || document.querySelector("form[data-edit-form]");
-  if (!form) return;
-  var field = panel.dataset.fieldName;
-  var layoutPanel = panel.closest('[role="tabpanel"]');
-  var contentPanel = document.getElementById("tab-content");
-  function builder() {
-    var f = panel.querySelector("iframe");
-    try { return f && f.contentWindow && f.contentWindow.prblmBuilder; } catch (e) { return null; }
-  }
-
-  // ---- settings: Content tab -> canvas
-  var settingName = field ? new RegExp("^" + field + "-(\\d+)-value-([A-Za-z0-9_]+)$") : null;
-  form.addEventListener("change", function (e) {
-    var t = e.target;
-    if (!settingName || window.__prblmSyncing || !t.name) return;
-    var m = t.name.match(settingName); if (!m) return;
-    var idInput = form.querySelector('[name="' + field + "-" + m[1] + '-id"]');
-    var api = builder();
-    if (!idInput || !api) return;
-    api.applySetting(idInput.value, m[2], t.type === "checkbox" ? t.checked : t.value);
-  }, true);
-
-  // ---- auto-save aware tab switching (existing pages only)
-  var controllers = (form.getAttribute("data-controller") || "").split(/\s+/);
-  var autosave = controllers.indexOf("w-autosave") !== -1;
-  function isExisting() { return /\/edit\/?$/.test(new URL(form.action, location.href).pathname); }
-  var structureAt = 0, savedAt = 0, failed = false;
-  document.addEventListener("prblm-builder:structure", function () { structureAt = Date.now(); });
-  document.addEventListener("w-autosave:success", function () { savedAt = Date.now(); failed = false; });
-  document.addEventListener("w-autosave:error", function () { failed = true; });
-
-  // Resolve once everything changed up to now is saved (or give up after a while).
-  function whenSaved(since, timeout) {
-    return new Promise(function (resolve) {
-      var start = Date.now();
-      (function check() {
-        var pending = form.getAttribute("data-w-unsaved-has-edits-value") === "true";
-        if (savedAt > since && !pending) return resolve(true);
-        if (failed || Date.now() - start > timeout) return resolve(false);
-        setTimeout(check, 200);
-      })();
-    });
-  }
-  var note = null;
-  function notice(text) {
-    if (!note) {
-      note = document.createElement("div");
-      note.setAttribute("role", "status");
-      note.style.cssText = "position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:300;" +
-        "padding:10px 16px;border-radius:8px;background:#1f2330;color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)";
-      document.body.appendChild(note);
-    }
-    note.textContent = text; note.hidden = !text;
-  }
-  function onShown(el, fn) {
-    if (!el) return;
-    new MutationObserver(function () { if (!el.hidden) fn(); }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
-  }
-  var busy = false;
-  // Cover the Content tab while it's out of date, so its old sections never show (runs
-  // before the browser paints the newly shown tab).
-  function coverOver(el, text) {
-    var c = el.querySelector(":scope > .prblm-tab-cover");
-    if (!c) {
-      c = document.createElement("div");
-      c.className = "prblm-tab-cover";
-      c.setAttribute("role", "status");
-      c.innerHTML = "<p></p>";
-      if (getComputedStyle(el).position === "static") el.style.position = "relative";
-      el.appendChild(c);
-    }
-    c.querySelector("p").textContent = text;
-  }
-  function uncoverFrom(el) { var c = el && el.querySelector(":scope > .prblm-tab-cover"); if (c) c.remove(); }
-  function coverContent(text) { coverOver(contentPanel, text); }
-  function uncover() { uncoverFrom(contentPanel); }
-  onShown(contentPanel, function () {
-    if (busy || !structureAt || !autosave || !isExisting()) return;
-    busy = true;
-    coverContent("Loading the new sections…");
-    whenSaved(structureAt, 15000).then(function (ok) {
-      if (!ok) {
-        busy = false;
-        uncover();
-        notice("Couldn't save automatically — use Save draft to see the new sections here.");
-        setTimeout(function () { notice(""); }, 6000);
-        return;
-      }
-      form.setAttribute("data-w-unsaved-confirmation-value", "false");   // already saved
-      var url = new URL(form.action, location.href);
-      url.hash = "tab-content";
-      if (url.pathname === location.pathname) { location.hash = "tab-content"; location.reload(); }
-      else location.replace(url.href);
-    });
-  });
-  // ---- Content tab -> canvas
-  // A fingerprint of the page's sections in the form (ids, order, deleted flags, values),
-  // taken whenever the canvas matches the form. Coming back to the Layout tab with a
-  // different one means sections were added, removed, moved or edited in the Content tab.
-  function formSig() {
-    var out = [];
-    if (!field) return "";
-    try {
-      new FormData(form).forEach(function (v, k) {
-        if (k.indexOf(field + "-") === 0 && typeof v === "string") out.push(k + "=" + v);
-      });
-    } catch (e) {}
-    return out.join("\n");
-  }
-  var baseline = null, baselineAt = 0, editedAt = 0;
-  function rebase() { baseline = formSig(); baselineAt = Date.now(); }
-  // The last edit in the form: the canvas waits for an auto-save that finished after it
-  // (an earlier auto-save — e.g. of a deleted block — may not include a later text edit).
-  ["input", "change"].forEach(function (type) {
-    form.addEventListener(type, function () { if (!window.__prblmSyncing) editedAt = Date.now(); }, true);
-  });
-  // After Wagtail has built the blocks' form fields.
-  if (document.readyState === "complete") setTimeout(rebase, 800);
-  else window.addEventListener("load", function () { setTimeout(rebase, 800); });
-  // Changes made from the canvas (⚙ settings, layout) don't need a rebuild.
-  document.addEventListener("prblm-builder:dirty", function () { setTimeout(rebase, 0); });
-  function bannerSay(html) {
-    var banner = panel.querySelector(".prblm-save-banner");
-    var text = banner && banner.querySelector("[data-pb-banner-text]");
-    if (!banner || !text) return;
-    text.innerHTML = html;
-    banner.hidden = false;
-  }
-  function rebuildCanvas() {
-    var frame = panel.querySelector("iframe");
-    if (!frame) return;
-    // The saved draft now holds the arrangement: drop the form's copy, so an old order
-    // can't override what was done in the Content tab on the next save.
-    ["_pb_layout", "_pb_initial"].forEach(function (n) {
-      var i = form.querySelector('input[name="' + n + '"]');
-      if (i) i.value = "";
-    });
-    structureAt = 0;
-    frame.addEventListener("load", function done() {
-      frame.removeEventListener("load", done);
-      uncoverFrom(panel);
-      rebase();
-    });
-    var src = frame.getAttribute("src").replace(/([?&])_r=\d+/, "");
-    frame.src = src + (src.indexOf("?") < 0 ? "?" : "&") + "_r=" + Date.now();
-  }
-  onShown(layoutPanel, function () {
-    if (baseline === null || formSig() === baseline) return;
-    if (!autosave || !isExisting()) {
-      // No auto-save (e.g. Wagtail 7.0): the canvas shows the saved page.
-      bannerSay("<strong>You changed the page in the Content tab.</strong> Save it to see the changes here.");
-      return;
-    }
-    coverOver(panel, "Updating the layout…");
-    whenSaved(Math.max(baselineAt, editedAt), 15000).then(function (ok) {
-      if (ok) { rebuildCanvas(); return; }
-      uncoverFrom(panel);
-      bannerSay("<strong>Couldn't save automatically.</strong> Save the page to see your Content-tab changes here.");
-    });
-  });
-});
-</script>
+<script src="{% prblm_static 'prblm_builder/vendor/sortable.min.js' %}"></script>
+<script src="{% prblm_static 'prblm_builder/frames.js' %}" defer></script>
+<script src="{% prblm_static 'prblm_builder/fold.js' %}" defer></script>
+<script src="{% prblm_static 'prblm_builder/builder.js' %}" defer></script>
+{% else %}
+<p class="help-block help-warning">This page type has no section field the builder can use.</p>
+{% endif %}

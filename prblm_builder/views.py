@@ -1,8 +1,16 @@
 """Admin views for the page builder.
 
-Structure only: the builder writes the StreamField's *order and membership*; field
-content is edited in Wagtail's normal editor. Existing blocks keep their stored value
-across a reorder; newly added blocks are seeded with demo content.
+The builder itself is the page editor's "Content" tab (``panels.LayoutBuilderPanel``);
+``builder_context`` gives its template what it needs. The views here serve it:
+
+- ``preview``      one section in a canvas frame: stored demo previews (``GET``), the
+                   section's current, unsaved form values (``POST``), or the site's
+                   header / footer;
+- ``new_section``  the Wagtail form state of a section to add: demo content for a block,
+                   or a copy of a stored section (paste);
+- ``demo``         the Block library.
+
+Pages are saved only through Wagtail's own edit form (Save draft / Publish).
 """
 import json
 import logging
@@ -15,6 +23,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.html import strip_tags
 from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.http import require_http_methods
 from wagtail.models import Page
 
 from . import chrome
@@ -47,23 +56,32 @@ def _can_edit(page, user):
     return page.permissions_for_user(user).can_edit()
 
 
-def _sections(page, field_name):
-    """Current blocks on the page as ``[{id, type, label}]`` in order."""
-    out = []
-    stream = getattr(page, field_name)
-    raw_by_id = {str(d.get("id")): d.get("value") for d in stream.raw_data}
-    for child in stream:
-        out.append({
-            "id": child.id,
-            "type": child.block_type,
-            "label": registry.block_label(child.block_type, child.block),
-            # Still holds the demo content it was seeded with → "Not edited yet" badge.
-            "unedited": previews.is_unedited(child.block, child.block_type,
-                                             raw_by_id.get(str(child.id)), page.pk, child.id),
-            # Current ⚙ settings (Meta.builder_settings), editable from the canvas.
-            "settings": registry.settings_values(child.block, raw_by_id.get(str(child.id))),
-        })
-    return out
+def _model(label):
+    """The page model for ``"app_label.ModelName"``, or 404."""
+    try:
+        model = django_apps.get_model(*(label or "").split("."))
+    except (ValueError, LookupError, TypeError):
+        model = None
+    if model is None or not issubclass(model, Page):
+        raise Http404("Unknown page model.")
+    return model
+
+
+def _scope(request):
+    """``(page, model)`` the request is about: ``?page=<id>`` (the draft; the user must be
+    able to edit it) or ``?model=<app.Model>`` (a new page). Either may be ``None``."""
+    if request.GET.get("page"):
+        page = _editing_page(request.GET["page"])
+        if not _can_edit(page, request.user):
+            raise PermissionDenied
+        return page, type(page)
+    if request.GET.get("model"):
+        return None, _model(request.GET["model"])
+    return None, None
+
+
+def _model_label(model):
+    return f"{model._meta.app_label}.{model.__name__}"
 
 
 SWATCH_HOOK = "prblm_builder_swatch_colors"
@@ -83,50 +101,27 @@ def _swatch_colors(request):
     return colors
 
 
-def _settings_schema(stream_block, request=None):
-    """``{block type: {"fields": [...], "defaults": {...}}}`` for blocks with ⚙ settings —
-    the popover's form, and the starting values for a newly added section. Background
-    swatches of built-in blocks carry the Theme's real colours; a site block's swatches
-    don't (its own CSS decides what "dark" means)."""
-    out = {}
-    theme = None
+def _settings_meta(stream_block, request=None):
+    """``{block type: {"names": [...], "swatches": {field: {choice: colour or ""}}}}`` for
+    blocks with ⚙ settings (``Meta.builder_settings``): the section panel shows those
+    fields together under "Section settings", and background choices as swatches (with
+    the Theme's real colours for built-in blocks)."""
+    from .mixins import builder_setting_names
+    out, theme = {}, None
     for name, block in stream_block.child_blocks.items():
-        fields = registry.settings_schema(block)
-        if not fields:
+        names = builder_setting_names(block)
+        if not names:
             continue
-        for field in fields:
-            if field.get("swatches") and registry.is_builtin(block):
+        swatches = {}
+        for field, keys in registry.swatch_choices(block).items():
+            colors = {}
+            if registry.is_builtin(block):
                 if theme is None:
                     theme = _swatch_colors(request)
-                colors = {k: theme[k] for k, _l in field["choices"] if k in theme}
-                if colors:
-                    field["colors"] = colors
-        try:
-            start = block.get_prep_value(previews.demo_value(block, name, prefer_real=False))
-        except Exception:
-            start = {}
-        out[name] = {"fields": fields, "defaults": registry.settings_values(block, start)}
+                colors = theme
+            swatches[field] = {k: colors.get(k, "") for k in keys}
+        out[name] = {"names": names, "swatches": swatches}
     return out
-
-
-def _apply_settings_preview(block, value, request):
-    """Show unsaved ⚙ settings on the canvas: ``?settings={"background": "dark"}`` is
-    applied to the previewed value (invalid values are simply ignored)."""
-    raw = request.GET.get("settings")
-    if not raw:
-        return value
-    from .mixins import builder_setting_names
-    try:
-        settings = json.loads(raw)
-        allowed = set(builder_setting_names(block))
-        prep = dict(block.get_prep_value(value))
-        for name, v in settings.items():
-            if name in allowed:
-                child = block.child_blocks[name]
-                prep[name] = child.get_prep_value(child.clean(child.to_python(v)))
-        return block.to_python(prep)
-    except Exception:
-        return value
 
 
 def _usage_site(site):
@@ -170,6 +165,26 @@ def _new_section_problem(name, block):
     return demo_mod.problem(block, value) or ""
 
 
+def _unedited_ids(page, field_name):
+    """Ids of the page's stored sections that still hold their demo content."""
+    from . import demo as demo_mod
+    if page is None or not field_name:
+        return []
+    try:
+        stream = getattr(page, field_name)
+        raw_by_id = {str(d.get("id")): d.get("value") for d in stream.raw_data}
+    except Exception:
+        return []
+    records = demo_mod.seeded_records(raw_by_id)
+    out = []
+    for child in stream:
+        sid = str(child.id)
+        if previews.is_unedited(child.block, child.block_type, raw_by_id.get(sid), page.pk, sid,
+                                record=records.get(sid)):
+            out.append(sid)
+    return out
+
+
 def _render_block(block, value, request, page=None):
     # Mark the request as a preview so blocks that fill themselves with sample data
     # under preview (the common Wagtail convention) show demo content on the canvas.
@@ -202,24 +217,12 @@ def _is_blank(html):
     return not strip_tags(html).strip() and not _VISIBLE_TAGS.search(html)
 
 
-def _demo_value(block_name, block, trim=True):
-    """``(value, page)`` to preview a block with: a real instance used on the site
-    (with its page, so hero-style blocks render fully), else synthesised content. The
-    block's own Wagtail ``preview_value`` comes first. ``trim`` shortens long text for the
-    Block library and thumbnails; a new section on the canvas isn't trimmed, so it shows
-    exactly what will be saved (``layout.new_block_value``)."""
-    def done(value):
-        return previews.trim_for_demo(block, value) if trim else value
-    from . import demo
-    value, src_page = demo.build(block, block_name)
-    return done(value), src_page
-
-
 def _preview_problem(block_name, block, request):
     """Why a block can't be previewed on its own (``None`` if it can): it errors, or
     renders nothing with demo content (e.g. a link/button fragment)."""
+    from . import demo
     try:
-        value, src_page = _demo_value(block_name, block, trim=False)
+        value, src_page = demo.build(block, block_name)
         html = _render_block(block, previews.trim_for_demo(block, value), request, src_page)
     except Exception as exc:
         logger.warning("prblm-builder: couldn't preview block %r", block_name, exc_info=True)
@@ -227,7 +230,6 @@ def _preview_problem(block_name, block, request):
         return f"Error while rendering ({type(exc).__name__}{': ' + detail if detail else ''})"
     if _is_blank(html):
         return "Shows no text or images with demo content"
-    from . import demo
     issue = demo.problem(block, value)
     if issue:
         return f"Its demo content doesn't pass the block's validation ({issue})"
@@ -286,14 +288,14 @@ def _chrome_info(kind, page=None, request=None, model=None, src=None):
     elif src[0] == "template":
         from .sites import site_for
         site = site_for(page, request)
-        where = f"every page of \u201c{site.site_name or site.hostname}\u201d" if site else "every page"
+        where = f"every page of “{site.site_name or site.hostname}”" if site else "every page"
         text = (f"Your site's shared {noun}, the same on {where} that shows it. Changing it "
                 f"changes all those pages, so it isn't edited here.")
         dev = f"For developers: the template {src[1]}."
     else:
         text = f"No {noun} is shown on the canvas for this page type."
         dev = (f"For developers: set PRBLM_BUILDER_{kind.upper()}_TEMPLATE (or a site's "
-               f"\u201c{kind}_template\u201d) to show your site's {noun} here.")
+               f"“{kind}_template”) to show your site's {noun} here.")
     hint = f"{noun.capitalize()}s can be chosen per page on Builder pages."
     return {"name": kind, "label": noun.capitalize(), "info": text,
             "hint": f"{dev} {hint}".strip()}
@@ -306,94 +308,122 @@ def _has_chrome(kind, request, page=None, model=None):
     return not _is_blank(chrome.html(kind, request, page, model))
 
 
-# ----------------------------------------------------------------- per-page builder
-@xframe_options_sameorigin  # so it can be framed by the editor's Layout tab (same origin)
-def builder(request, page_id):
-    """The Layout tab's canvas (embedded in the page editor with ``?embed=1``). Opened on
-    its own, the address sends you to the page editor — pages are only saved through
-    Wagtail's Save draft / Publish."""
-    page = _editing_page(page_id)
-    if not _can_edit(page, request.user):
-        raise PermissionDenied
-    if not request.GET.get("embed"):
-        return redirect("wagtailadmin_pages:edit", page.pk)
-    field_name, stream_block = registry.stream_block_for(type(page))
-    if not stream_block:
-        raise Http404("This page type has no builder-enabled StreamField.")
+# ----------------------------------------------------------------- the builder tab
+def builder_context(request, instance, form=None, field_name=None):
+    """What the builder tab's template needs, for ``instance`` (a page being edited, or a
+    new unsaved one). The sections themselves come from Wagtail's form, in the browser."""
     from .sites import config as site_config, site_for
+    model = type(instance)
+    field_name, stream_block = registry.stream_block_for(model, field_name or None)
+    if not stream_block:
+        return {"builder_ok": False}
+    page = None
+    if getattr(instance, "pk", None):
+        try:
+            page = _editing_page(instance.pk)
+        except Http404:
+            page = None
+    if page is not None:
+        scope = f"page={page.pk}"
+    else:
+        scope = f"model={_model_label(model)}"
+        match = getattr(request, "resolver_match", None) if request is not None else None
+        parent = match.kwargs.get("parent_page_id") if match else None
+        if parent:
+            scope += f"&parent={int(parent)}"
     site = site_for(page, request)
     palette = _palette(stream_block, _usage_site(site))
-    return render(request, "prblm_builder/builder.html", {
-        "mode": "page",
-        "embed": True,
-        "page": page,
+    preview_url = reverse("prblm_builder:preview")
+    page_options = _page_options(request, page=page, model=None if page else model)
+    kwargs = {"page": page} if page is not None else {"model": model}
+    labels = {n: registry.block_label(n, b) for n, b in stream_block.child_blocks.items()}
+    return {
+        "builder_ok": True,
         "field_name": field_name,
-        "sections": _sections(page, field_name),
         "palette": palette,
-        "settings_schema": _settings_schema(stream_block, request),
-        "page_options": (page_options := _page_options(request, page=page)),
-        "page_options_editable": any(o.get("choices") for o in page_options),
-        "chrome_base": reverse("prblm_builder:preview") + f"?page={page.id}",
         "show_kinds": len(palette) > 1,
-        "preview_url": reverse("prblm_builder:preview"),
-        "check_url": reverse("prblm_builder:check_setting"),
-        "context_param": f"page={page.id}",
-        "header_src": (reverse("prblm_builder:preview") + f"?page={page.id}&chrome=header")
-        if _has_chrome("header", request, page) else "",
-        "footer_src": (reverse("prblm_builder:preview") + f"?page={page.id}&chrome=footer")
-        if _has_chrome("footer", request, page) else "",
-        "canvas_width": cfg.canvas_width(),
-        "canvas_height": cfg.canvas_height(),
-        "canvas_overlap": bool(site_config(site=site)["canvas_overlap"]),
-    })
+        "builder_config": {
+            "field": field_name,
+            "scope": scope,
+            "preview": preview_url,
+            "newSection": reverse("prblm_builder:new_section"),
+            "pageId": page.pk if page is not None else None,
+            "labels": labels,
+            "unedited": _unedited_ids(page, field_name),
+            "settings": _settings_meta(stream_block, request),
+            "canvasWidth": cfg.canvas_width(),
+            "canvasHeight": cfg.canvas_height(),
+            "canvasOverlap": bool(site_config(site=site)["canvas_overlap"]),
+        },
+        "page_options": page_options,
+        "page_options_editable": any(o.get("choices") for o in page_options),
+        "preview_url": preview_url,
+        "context_param": scope,
+        "chrome_base": f"{preview_url}?{scope}",
+        "header_src": f"{preview_url}?{scope}&chrome=header" if _has_chrome("header", request, **kwargs) else "",
+        "footer_src": f"{preview_url}?{scope}&chrome=footer" if _has_chrome("footer", request, **kwargs) else "",
+        "demo_url": reverse("prblm_builder:demo") if cfg.demo_enabled() else "",
+        "admin_tweaks": cfg.admin_tweaks(),
+        # A save that came back with errors: keep what the builder knew about new sections.
+        "restore_seeded": form.data.get("_pb_seeded", "") if getattr(form, "is_bound", False) else "",
+        "restore_copies": form.data.get("_pb_copies", "") if getattr(form, "is_bound", False) else "",
+    }
 
 
-@xframe_options_sameorigin
+def builder(request, page_id):
+    """The builder is the page editor's Content tab: this old address opens the editor."""
+    page = _specific_page(page_id)
+    if not _can_edit(page, request.user):
+        raise PermissionDenied
+    return redirect("wagtailadmin_pages:edit", page.pk)
+
+
 def builder_new(request):
-    """Builder for a brand-new, unsaved page — scoped to a model (no page id yet).
+    """Old address of the new-page builder: pages are created from the page explorer."""
+    return redirect("wagtailadmin_explore_root")
 
-    The canvas starts empty and the palette shows that model's blocks; what you add
-    is written to the edit form's hidden layout fields and seeded on the first save.
+
+# ----------------------------------------------------------------- new sections
+def new_section(request):
+    """The Wagtail form state for a section to add, as JSON:
+    ``{"type", "label", "state", "seeded"}``.
+
+    - ``?page=<id>`` or ``?model=<app.Model>`` with ``&block=<name>``: demo content for a
+      new section (``seeded`` holds its hashes, sent back with the save);
+    - with ``&source_page=<id>&source=<section id>`` instead of ``block``: a copy of that
+      stored section (Paste); ``seeded`` is set when it still holds its demo content.
     """
-    label = request.GET.get("model") or ""
-    parent = request.GET.get("parent") or ""
-    scope = f"model={label}" + (f"&parent={int(parent)}" if parent.isdigit() else "")
-    try:
-        app_label, model_name = label.split(".")
-        model = django_apps.get_model(app_label, model_name)
-    except (ValueError, LookupError):
-        raise Http404("Unknown page model.")
+    from . import demo as demo_mod
+    page, model = _scope(request)
     if model is None:
-        raise Http404("Unknown page model.")
-    field_name, stream_block = registry.stream_block_for(model)
+        raise Http404("No page or model given.")
+    _field, stream_block = registry.stream_block_for(model)
     if not stream_block:
         raise Http404("This page type has no builder-enabled StreamField.")
-    from .sites import config as site_config, site_for
-    site = site_for(None, request)
-    palette = _palette(stream_block, _usage_site(site))
-    return render(request, "prblm_builder/builder.html", {
-        "mode": "new",
-        "embed": True,
-        "page": None,
-        "field_name": field_name,
-        "sections": [],
-        "palette": palette,
-        "settings_schema": _settings_schema(stream_block, request),
-        "page_options": (page_options := _page_options(request, model=model)),
-        "page_options_editable": any(o.get("choices") for o in page_options),
-        "chrome_base": reverse("prblm_builder:preview") + f"?{scope}",
-        "show_kinds": len(palette) > 1,
-        "preview_url": reverse("prblm_builder:preview"),
-        "check_url": reverse("prblm_builder:check_setting"),
-        "context_param": scope,
-        "header_src": (reverse("prblm_builder:preview") + f"?{scope}&chrome=header")
-        if _has_chrome("header", request, model=model) else "",
-        "footer_src": (reverse("prblm_builder:preview") + f"?{scope}&chrome=footer")
-        if _has_chrome("footer", request, model=model) else "",
-        "canvas_width": cfg.canvas_width(),
-        "canvas_height": cfg.canvas_height(),
-        "canvas_overlap": bool(site_config(site=site)["canvas_overlap"]),
-    })
+    if request.GET.get("source"):
+        src_page = _editing_page(request.GET.get("source_page") or 0)
+        if not _can_edit(src_page, request.user):
+            raise PermissionDenied
+        src_field, _sb = registry.stream_block_for(type(src_page))
+        child = next((c for c in (getattr(src_page, src_field) if src_field else [])
+                      if str(c.id) == request.GET["source"]), None)
+        if child is None or child.block_type not in stream_block.child_blocks:
+            raise Http404("That section isn't there any more.")
+        name, value = child.block_type, child.value
+        block = stream_block.child_blocks[name]
+        record = demo_mod.seeded_record(child.id)
+        seeded = None
+        if record and demo_mod.content_hash(block, block.get_prep_value(value)) == record[0]:
+            seeded = {"hash": record[0], "fields": record[1]}
+    else:
+        name = request.GET.get("block") or ""
+        block = stream_block.child_blocks.get(name)
+        if block is None:
+            raise Http404(f"Unknown block {name!r}")
+        value = demo_mod.build(block, name)[0]
+        seeded = demo_mod.seeded_info(block, block.get_prep_value(value))
+    return JsonResponse({"type": name, "label": registry.block_label(name, block),
+                         "state": block.get_form_state(value), "seeded": seeded})
 
 
 def demo(request):
@@ -408,7 +438,6 @@ def demo(request):
     groups, unpreviewable, kinds = [], [], []
     sections = registry.library_sections()
     origins = registry.library_origins() if cfg.library_scope() == "all" else {}
-    # Several sites with their own preview settings: a switcher picks whose CSS is used.
     # Several sites: the switcher picks whose CSS previews use AND whose pages count in
     # "Used on N pages" ("all" = every site, default preview styles).
     site_choices = sites.choices()
@@ -435,9 +464,14 @@ def demo(request):
                     unpreviewable.append({"name": name, "label": label, "reason": problem})
                 else:
                     pages = demo_mod.usage(name, block, usage_site)
+                    src_kind, src_page = demo_mod.source(block, name)
                     ok.append({"name": name, "label": label, "builtin": builtin,
                                "description": registry.block_description(block),
                                "origin": origins.get((name, builtin), ""),
+                               "source": src_kind,
+                               "source_page": {"title": src_page.title,
+                                               "url": reverse("wagtailadmin_pages:edit", args=[src_page.pk])}
+                               if src_page is not None else None,
                                "used": len(pages),
                                "pages": [{"title": p.title,
                                           "url": reverse("wagtailadmin_pages:edit", args=[p.pk])}
@@ -470,58 +504,42 @@ def demo(request):
 
 # ----------------------------------------------------------------- block preview (iframe body)
 @xframe_options_sameorigin  # admin responses default to X-Frame-Options: DENY; the
-def preview(request):       # builder frames this from the same origin, so allow it.
-    """Render a single block for a canvas iframe.
+@require_http_methods(["GET", "POST"])  # builder frames this from the same origin.
+def preview(request):
+    """Render one block for a canvas / Block library frame.
 
-    ``?page=<id>&section=<uuid>`` → the real stored block on that page.
-    ``?page=<id>&block=<name>``  → a demo-data preview (page used for context).
-    ``?model=<app.Model>&block=<name>`` → demo preview with no page (standalone).
+    ``GET  ?page=<id>|model=<app.Model>&block=<name>`` → demo content of that block
+    (``&trim=1`` shortens long text, for thumbnails); without page/model the block is
+    found anywhere in the project (Block library, ``&builtin=1`` for the built-in one).
+    ``POST ?page=<id>|model=<app.Model>`` with one section's form fields (renumbered as
+    the field's only section, ``<field>-count=1``) → that section as it is in the editor
+    right now, unsaved.
+    ``GET  ?…&chrome=header|footer`` → the site's header / footer around the page.
     """
     # Lets the site's template tags (analytics, tracking, SEO) skip themselves in previews.
     request.is_prblm_preview = True
-    # Site header/footer chrome (shown around the page on the canvas).
+    page, model = _scope(request)
     chrome_kind = request.GET.get("chrome")
     if chrome_kind in ("header", "footer"):
-        chrome_page = chrome_model = None
-        if request.GET.get("model"):
-            try:
-                chrome_model = django_apps.get_model(*request.GET["model"].split("."))
-            except (ValueError, LookupError):
-                raise Http404("Unknown page model.")
-        if request.GET.get("page"):
-            # The page being edited, so headers/footers that use ``page`` render as on
-            # the site. (A brand-new unsaved page has none.)
-            chrome_page = _editing_page(request.GET["page"])
-            if not _can_edit(chrome_page, request.user):
-                raise PermissionDenied
         request.is_preview = True
-        html = chrome.html(chrome_kind, request, chrome_page, chrome_model)
+        html = chrome.html(chrome_kind, request, page, None if page else model)
         # Nothing to show → an empty frame (the canvas hides it), not an error page.
-        return HttpResponse(previews.frame("" if _is_blank(html) else html, request,
-                                           page=chrome_page))
+        return HttpResponse(previews.frame("" if _is_blank(html) else html, request, page=page))
 
-    page = None
-    stream_block = field_name = None
-    if request.GET.get("page"):
-        page = _editing_page(request.GET["page"])
-        if not _can_edit(page, request.user):
-            raise PermissionDenied
-        field_name, stream_block = registry.stream_block_for(type(page))
-    elif request.GET.get("model"):
+    field_name, stream_block = registry.stream_block_for(model) if model else (None, None)
+    if request.method == "POST":
+        if stream_block is None:
+            raise Http404("No page or model given.")
         try:
-            app_label, model_name = request.GET["model"].split(".")
-            model = django_apps.get_model(app_label, model_name)
-        except (ValueError, LookupError):
-            raise Http404("Unknown page model.")
-        field_name, stream_block = registry.stream_block_for(model)
-
-    section_id = request.GET.get("section")
-    if section_id and page is not None and stream_block is not None:
-        for child in getattr(page, field_name):
-            if str(child.id) == section_id:
-                value = _apply_settings_preview(child.block, child.value, request)
-                html = _render_block_safe(child.block, value, request, page)
-                return HttpResponse(previews.frame(html, request, page=page))
+            value = stream_block.value_from_datadict(request.POST, request.FILES, field_name)
+            child = next(iter(value), None)
+        except Exception:
+            logger.warning("prblm-builder: couldn't read a section from the form", exc_info=True)
+            child = None
+        if child is None:
+            return HttpResponse(previews.frame("", request, page=page))
+        html = _render_block_safe(child.block, child.value, request, page)
+        return HttpResponse(previews.frame(html, request, page=page))
 
     block_name = request.GET.get("block")
     # Scoped to a page/model → that field's block; otherwise (demo) resolve anywhere.
@@ -531,33 +549,10 @@ def preview(request):       # builder frames this from the same origin, so allow
         raise Http404(f"Unknown block {block_name!r}")
     # Demo content: prefer a real instance of this block used on the site — real images
     # and copy, and its page as context so hero-style blocks (which read the page's
-    # title / header_image / excerpt) render fully instead of an empty band. Long text
-    # is trimmed (``&trim=1``) in the Block library and thumbnails; a new section on the
-    # canvas shows it in full, as it will be saved.
-    value, src_page = _demo_value(block_name, block, trim=request.GET.get("trim") == "1")
-    value = _apply_settings_preview(block, value, request)
+    # title / header_image / excerpt) render fully instead of an empty band.
+    from . import demo as demo_mod
+    value, src_page = demo_mod.build(block, block_name)
+    if request.GET.get("trim") == "1":
+        value = previews.trim_for_demo(block, value)
     html = _render_block_safe(block, value, request, src_page or page)
     return HttpResponse(previews.frame(html, request, page=page))
-
-
-# ----------------------------------------------------------------- ⚙ check
-def check_setting(request):
-    """Check one ⚙ setting value as the editor types: ``?page=<id>`` or ``?model=<app.Model>``,
-    ``&block=<name>&name=<field>&value=…`` → ``{"ok": true}`` or ``{"ok": false, "error": …}``."""
-    stream_block = None
-    if request.GET.get("page"):
-        page = _editing_page(request.GET["page"])
-        if not _can_edit(page, request.user):
-            raise PermissionDenied
-        _f, stream_block = registry.stream_block_for(type(page))
-    elif request.GET.get("model"):
-        try:
-            model = django_apps.get_model(*request.GET["model"].split("."))
-        except (ValueError, LookupError):
-            raise Http404("Unknown page model.")
-        _f, stream_block = registry.stream_block_for(model)
-    block = stream_block.child_blocks.get(request.GET.get("block")) if stream_block else None
-    if block is None:
-        raise Http404("Unknown block.")
-    error = registry.check_setting(block, request.GET.get("name", ""), request.GET.get("value", ""))
-    return JsonResponse({"ok": error is None, "error": error or ""})

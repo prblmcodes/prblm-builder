@@ -1,0 +1,54 @@
+"""Two-column block forms (form-columns.css / .js)."""
+
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+
+@override_settings(STORAGES=STORAGES)
+class FormColumnsTests(TestCase):
+    """The layout itself runs in the browser (checked with Playwright); these guard the setup."""
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("fc", "fc@example.com", "pw"))
+
+    def admin_html(self):
+        return self.client.get(reverse("wagtailadmin_home")).content.decode()
+
+    def test_builtin_blocks_always_two_columns(self):
+        html = self.admin_html()
+        self.assertIn("prblm_builder/form-columns.js", html)
+        self.assertIn("prblm_builder/form-columns.css", html)
+        self.assertIn('data-site-blocks="0"', html)
+        self.assertNotIn("form-columns-site.css", html)
+
+    @override_settings(PRBLM_BUILDER_SITE_BLOCK_COLUMNS=True)
+    def test_site_blocks_opt_in(self):
+        html = self.admin_html()
+        self.assertIn("form-columns-site.css", html)
+        self.assertIn('data-site-blocks="1"', html)
+
+    @override_settings(PRBLM_BUILDER_SITE_BLOCK_COLUMNS=False)
+    def test_site_blocks_off_keeps_builtins(self):
+        html = self.admin_html()
+        self.assertIn("prblm_builder/form-columns.css", html)
+        self.assertNotIn("form-columns-site.css", html)
+
+    def test_builtin_block_forms_are_marked(self):
+        from prblm_builder.blocks.sections.base import LinkBlock
+        from prblm_builder.blocks.sections.heroes import HeroBlock
+        self.assertIn("pbk-form", HeroBlock().meta.form_classname)
+        self.assertIn("pbk-form", LinkBlock().meta.form_classname)
+
+
+class ThemeFormColumnsTests(TestCase):
+    def test_theme_groups_marked_for_two_columns(self):
+        from prblm_builder.blocks.models import ThemeSettings
+        self.assertTrue(all("pbk-form" in p.classname for p in ThemeSettings.panels))

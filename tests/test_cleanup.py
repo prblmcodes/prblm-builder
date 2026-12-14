@@ -1,4 +1,4 @@
-"""0.9.1: demo-content records of deleted pages are removed; cleanup command."""
+"""Deleted pages' records and the prblm_builder_cleanup command."""
 import json
 import uuid
 from io import StringIO

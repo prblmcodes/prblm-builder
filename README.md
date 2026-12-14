@@ -1,10 +1,10 @@
 # prblm-builder
 
-A visual drag-and-drop **page builder** for Wagtail. It adds a **Layout** tab to the page
-editor where you build a page by dragging your site's own StreamField blocks onto a canvas
-— reorder, duplicate and delete sections with live previews at desktop size. Words and
-images are still edited in the normal **Content** tab, and everything saves with Wagtail's
-own **Save draft / Publish**.
+A visual drag-and-drop **page builder** for Wagtail. It turns the page editor's
+**Content** tab into a canvas: build a page by dragging your site's own StreamField blocks
+onto it, reorder, duplicate and delete sections, and edit a section's words and images
+right there — the canvas shows the result as you type, at desktop size. Everything saves
+with Wagtail's own **Save draft / Publish**.
 
 - **Works with the blocks you already have** — it finds them itself; no block list to keep.
 - **Attaches itself** to every page type with a `body` StreamField; no model changes.
@@ -15,8 +15,7 @@ own **Save draft / Publish**.
 ## Requirements
 
 - **Wagtail 7.0 or newer (below 9)** — the only requirement; it brings a matching Django
-  (5.2+). Tested on Wagtail 7.0 LTS and the latest 8.x. Wagtail 7.0 has no auto-save, so
-  there new sections show in the Content tab after you save the page.
+  (5.2+). Tested on Wagtail 7.0 LTS and the latest 8.x.
 - Python 3.12+
 
 ## Quick start
@@ -26,11 +25,11 @@ About ten minutes, on any Wagtail site.
 **1. Install** it in your project's virtual environment:
 
 ```bash
-pip install "prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v1.0.0"
+pip install "prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v2.0.0"
 ```
 
 The repository is private: this uses your GitHub SSH key. (With an access token instead:
-`git+https://<token>@github.com/prblmcodes/prblm-builder.git@v1.0.0`.)
+`git+https://<token>@github.com/prblmcodes/prblm-builder.git@v2.0.0`.)
 
 ```bash
 # check it installed:
@@ -38,8 +37,8 @@ python -c "import prblm_builder; print(prblm_builder.__version__)"
 ```
 
 Or download the wheel attached to the [GitHub release](https://github.com/prblmcodes/prblm-builder/releases)
-and `pip install prblm_builder-1.0.0-py3-none-any.whl`. To keep it installed, put the same
-`prblm-builder @ git+…@v1.0.0` line in `requirements.txt`.
+and `pip install prblm_builder-2.0.0-py3-none-any.whl`. To keep it installed, put the same
+`prblm-builder @ git+…@v2.0.0` line in `requirements.txt`.
 
 **2. Add it to `INSTALLED_APPS`** (your settings file, e.g. `<project>/settings/base.py`):
 
@@ -68,13 +67,13 @@ PRBLM_BUILDER_HEADER_TEMPLATE = "components/header.html"    # optional
 PRBLM_BUILDER_FOOTER_TEMPLATE = "components/footer.html"    # optional
 ```
 
-**5. Try it:** restart the server and open any page in the Wagtail editor — the **Layout**
-tab opens first. Then open **Page builder → Block library** in the admin sidebar: it shows
+**5. Try it:** restart the server and open any page in the Wagtail editor — the
+**Content** tab is the builder. Then open **Page builder → Block library** in the admin sidebar: it shows
 every block with a preview, and lists any block that can't be previewed with the reason.
 
 In production, run `python manage.py collectstatic` as usual.
 
-**No Layout tab?** Your StreamField isn't called `body`: set
+**No builder?** Your StreamField isn't called `body`: set
 `PRBLM_BUILDER_FIELD_NAMES = ["content"]` (your field's name). **A block is missing?** It
 needs its own `template`. More in [Troubleshooting](https://github.com/prblmcodes/prblm-builder/blob/main/docs/TROUBLESHOOTING.md).
 
@@ -84,10 +83,10 @@ Pick what you need — each links to its part of the [Feature guide](https://git
 
 | I want to… | Go to |
 |---|---|
-| Learn the Layout tab (adding, moving, copy & paste, the sidebar) | [Using the Layout tab](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#1-using-the-layout-tab) |
+| Learn the builder (adding, moving, editing, copy & paste, the sidebar) | [Using the builder](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#1-using-the-builder) |
 | Group my blocks, or hide some from the builder | [Which blocks show up](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#2-which-blocks-show-up) |
 | Control the demo content new sections start with | [Demo content](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#4-demo-content) |
-| Let editors change a section's background / anchor from the canvas | [Section settings (⚙)](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#5-section-settings-) |
+| Group a section's background / anchor under "Section settings" | [Section settings](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#5-section-settings) |
 | Make previews match my site exactly (fonts, Alpine, several sites) | [Previews](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#6-previews-that-match-your-site), step by step: [PREVIEWS.md](https://github.com/prblmcodes/prblm-builder/blob/main/docs/PREVIEWS.md) |
 | Add ready-made sections, a Builder page, a Theme, Headers & Footers | [Built-in blocks](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#7-built-in-blocks-optional) |
 | See a full setup for an existing site | [A complete setup](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#8-a-complete-setup-for-an-existing-site) |
@@ -102,25 +101,26 @@ Pin a release so every server installs the same version:
   the SSH URL, or a token in the HTTPS URL):
 
   ```text
-  prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v1.0.0
+  prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v2.0.0
   ```
 
 - **From the release wheel** — every GitHub release has the wheel attached. Keep it in your
   project (e.g. `deploy/wheels/`); no GitHub access needed on the server:
 
   ```text
-  prblm-builder @ file:./deploy/wheels/prblm_builder-1.0.0-py3-none-any.whl
+  prblm-builder @ file:./deploy/wheels/prblm_builder-2.0.0-py3-none-any.whl
   ```
 
-  or `pip install --no-index --find-links deploy/wheels prblm-builder==1.0.0`.
+  or `pip install --no-index --find-links deploy/wheels prblm-builder==2.0.0`.
 
 After each upgrade run `python manage.py migrate` and `collectstatic`.
 
 ## Upgrading
 
-Change the version (`@v0.11.0` → `@v1.0.0`), reinstall, `migrate`, restart. If pip says the
-version is already installed, add `--force-reinstall --no-deps`. From 1.0, every 1.x
-release is a drop-in upgrade — see [what 1.x keeps stable](https://github.com/prblmcodes/prblm-builder/blob/main/docs/UPGRADING.md#versions-and-compatibility).
+Change the version (`@v1.0.0` → `@v2.0.0`), reinstall, `migrate`, restart. If pip says the
+version is already installed, add `--force-reinstall --no-deps`. Every release within a
+major version is a drop-in upgrade — see [what stays stable](https://github.com/prblmcodes/prblm-builder/blob/main/docs/UPGRADING.md#versions-and-compatibility).
+2.0 merges the Layout and Content tabs into one editor; no code changes needed.
 Notes for each version:
 [UPGRADING.md](https://github.com/prblmcodes/prblm-builder/blob/main/docs/UPGRADING.md); what changed:
 [CHANGELOG.md](https://github.com/prblmcodes/prblm-builder/blob/main/CHANGELOG.md).

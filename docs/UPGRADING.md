@@ -1,6 +1,6 @@
 # Upgrading
 
-1. Change the version you install (e.g. `@v0.11.0` → `@v1.0.0` in `requirements.txt`, or
+1. Change the version you install (e.g. `@v1.0.0` → `@v2.0.0` in `requirements.txt`, or
    download the new release wheel) and install it.
 2. Run `python manage.py migrate` (and `collectstatic` in production).
 3. Restart the server. The plugin's CSS/JS are version-stamped, so browsers load the new
@@ -14,12 +14,15 @@ reinstalling Wagtail and Django too.
 
 From **1.0** the version number says what an upgrade can do (semantic versioning):
 
-- **1.x.y** (patch) — fixes only.
-- **1.x** (minor) — new features, always optional or backwards-compatible. Upgrading
-  within 1.x never needs changes in your code, settings or templates.
-- **2.0** (major) — the only place anything below is removed or changed incompatibly.
+- **2.x.y** (patch) — fixes only.
+- **2.x** (minor) — new features, always optional or backwards-compatible. Upgrading
+  within 2.x never needs changes in your code, settings or templates.
+- **3.0** (major) — the only place anything below is removed or changed incompatibly.
 
-**Kept stable through all of 1.x:**
+2.0 kept everything 1.x promised (below); what it changed is the editor itself — see
+**1.x → 2.0** under [Notes per version](#notes-per-version).
+
+**Kept stable through all of 2.x:**
 
 - **Settings** — every `PRBLM_BUILDER_*` setting in [SETTINGS.md](SETTINGS.md), with its
   meaning and default.
@@ -40,20 +43,54 @@ From **1.0** the version number says what an upgrade can do (semantic versioning
   are only ever added to, never renamed or removed (also not in 2.0 without a migration
   path). Their look may be refined in a minor version.
 - **Supported versions** — Wagtail 7.0 up to (not including) 9, and Python 3.12+, for all
-  of 1.x. Support for a new Wagtail major is added in a minor release.
+  of 2.x. Support for a new Wagtail major is added in a minor release.
 
 **Not covered** (may change in any release): anything whose name starts with `_`, the
 modules' other functions, the builder's HTML, CSS and JavaScript, the admin URLs under
 `/admin/page-builder/`, and how demo content is chosen in detail.
 
-**Deprecations.** If something above has to be renamed or replaced in 1.x, the old name
-keeps working until 2.0 and Django's system checks (`manage.py check`, also on start-up)
+**Deprecations.** If something above has to be renamed or replaced in 2.x, the old name
+keeps working until 3.0 and Django's system checks (`manage.py check`, also on start-up)
 warn about it with the replacement — so you can move over at your own pace. Each one is
 listed in the CHANGELOG and below.
 
 ## Notes per version
 
 What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
+
+**1.x → 2.0**
+
+- Run `python manage.py migrate`: one small migration (the demo-content records gain a
+  fingerprint per field). Then restart.
+- **One editor instead of two tabs.** The builder is now the page editor's **Content** tab
+  (the tab that held your StreamField, which becomes the first tab). There's no Layout tab
+  any more, and nothing to keep in sync: a section's words and images are edited from the
+  canvas (✎, double-click or right-click → Edit…), in the sidebar, and the canvas updates
+  as you type. The page's other Content fields (its title, an intro…) are in the sidebar's
+  **Page** tab. Tell your editors; nothing else changes for them — Save draft / Publish work
+  as before, now also on Wagtail 7.0 without saving first.
+- **Section settings** (`Meta.builder_settings`) are under "Section settings" in the
+  section editor instead of a ⚙ popover. Same fields, nothing to change in your blocks.
+- **No code changes needed.** If you put `LayoutBuilderPanel()` in a "Layout" tab yourself
+  (1.x style), 2.0 merges it into the tab with your StreamField, keeping any other panels
+  that tab had. To place the builder yourself in 2.x, give it the panels it should hold —
+  the StreamField's panel becomes the canvas, the others go to the sidebar's Page tab:
+
+  ```python
+  edit_handler = TabbedInterface([
+      ObjectList([LayoutBuilderPanel([FieldPanel("title"), FieldPanel("body")])],
+                 heading="Content"),
+      ObjectList(Page.promote_panels, heading="Promote"),
+  ])
+  ```
+- **Gone:** the "Save draft now" banner and "Untitled page N" title on new pages (new pages
+  are built directly), the bar "Layout changes can't be saved on this Wagtail version"
+  (if the builder can't connect to a future Wagtail it shows Wagtail's own StreamField
+  editor instead), and the `check-setting/` admin URL. If your own CSS or JavaScript
+  targeted the builder's HTML (not covered by the promise above), check it.
+- **Block library:** each card says where its example comes from. Demo sections that were
+  partly edited before 2.0 still count as edited as a whole; from 2.0 on, only the fields
+  someone changed are borrowed.
 
 **0.11 → 1.0**
 - No migrations, no setting changes — install and restart.

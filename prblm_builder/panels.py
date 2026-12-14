@@ -1,78 +1,82 @@
-"""A Wagtail panel that embeds the builder in a page editor tab.
+"""The page editor's "Content" tab: the builder canvas with the page's own content panels.
 
-Add it to a page model's ``edit_handler`` to get a "Layout" tab:
+:class:`LayoutBuilderPanel` is a Wagtail panel group. Its children are the model's content
+panels (``content_panels``, or the tab that holds the builder's StreamField):
 
-    from wagtail.admin.panels import ObjectList, TabbedInterface
-    from prblm_builder.panels import LayoutBuilderPanel
+- the **StreamField's own panel** is shown one section at a time, in the builder sidebar,
+  when a section is opened for editing (✎ / double-click / right-click "Edit…");
+- **every other panel** (title, slug, intro, …) is shown in the sidebar's "Page" tab.
+
+The canvas adds, moves, duplicates and deletes sections through Wagtail's own StreamField
+form, so Save draft / Publish save the page exactly as Wagtail would. The plugin attaches
+this tab automatically (``integration.py``); you can also build it yourself::
 
     edit_handler = TabbedInterface([
-        ObjectList(content_panels, heading="Content"),
-        ObjectList([LayoutBuilderPanel()], heading="Layout"),
-        …
+        ObjectList([LayoutBuilderPanel(content_panels)], heading="Content"),
+        ObjectList(promote_panels, heading="Promote"),
     ])
 
-Also set the model's ``base_form_class = prblm_builder.forms.LayoutBuilderForm`` so the
-arrangement rides along with Wagtail's own Save draft / Publish — the Layout tab has no
-Save of its own. The Content tab stays the native content editor.
+and set ``base_form_class`` to a subclass of :class:`~prblm_builder.forms.LayoutBuilderForm`.
 """
-from django.urls import reverse
-from wagtail.admin.panels import Panel
+from wagtail.admin.panels import FieldPanel, PanelGroup
 
 
-def placeholder_title():
-    """ "Untitled page N" with an N no page uses yet (in its title or its slug), so the
-    placeholder never repeats an existing page's title — or its slug, which must be
-    unique among the page's siblings."""
-    import re
+def _extract(panels, field_name):
+    """``(other_panels, field_panel)``: ``panels`` without the ``FieldPanel`` of
+    ``field_name`` (looked for inside panel groups too), and that panel — or ``None``."""
+    rest, found = [], None
+    for panel in panels:
+        if found is None and isinstance(panel, str) and panel == field_name:
+            found = FieldPanel(field_name)
+            continue
+        if found is None and isinstance(panel, FieldPanel) and panel.field_name == field_name:
+            found = panel
+            continue
+        children = getattr(panel, "children", None)
+        if found is None and isinstance(panel, PanelGroup) and children:
+            inner, hit = _extract(list(children), field_name)
+            if hit is not None:
+                found = hit
+                if inner:
+                    kwargs = panel.clone_kwargs()
+                    kwargs["children"] = inner
+                    rest.append(type(panel)(**kwargs))
+                continue
+        rest.append(panel)
+    return rest, found
 
-    from wagtail.models import Page
-    used = [0]
-    for title in Page.objects.filter(title__startswith="Untitled page").values_list("title", flat=True):
-        match = re.fullmatch(r"Untitled page (\d+)", (title or "").strip())
-        if match:
-            used.append(int(match.group(1)))
-    for slug in Page.objects.filter(slug__startswith="untitled-page-").values_list("slug", flat=True):
-        match = re.fullmatch(r"untitled-page-(\d+)", slug or "")
-        if match:
-            used.append(int(match.group(1)))
-    return f"Untitled page {max(used) + 1}"
 
+class LayoutBuilderPanel(PanelGroup):
+    def __init__(self, children=(), *args, **kwargs):
+        super().__init__(list(children or ()), *args, **kwargs)
 
-class LayoutBuilderPanel(Panel):
-    class BoundPanel(Panel.BoundPanel):
+    def on_model_bound(self):
+        from . import registry
+        self.field_name = registry.target_field_name(self.model) or ""
+        children = list(self.children)
+        stream = None
+        if self.field_name:
+            children, stream = _extract(children, self.field_name)
+            if stream is None:
+                stream = FieldPanel(self.field_name)
+        # The StreamField's panel first: the template takes it out of the "Page" list.
+        self.children = ([stream] if stream is not None else []) + children
+        super().on_model_bound()
+
+    class BoundPanel(PanelGroup.BoundPanel):
         template_name = "prblm_builder/layout_panel.html"
 
         def get_context_data(self, parent_context=None):
-            from . import settings as cfg
+            from .views import builder_context
             ctx = super().get_context_data(parent_context)
-            ctx["demo_url"] = reverse("prblm_builder:demo") if cfg.demo_enabled() else ""
-            ctx["admin_tweaks"] = cfg.admin_tweaks()
-            from . import registry
-            ctx["field_name"] = registry.target_field_name(type(self.instance)) or ""
-            # Title used by "Save draft now" when the editor hasn't typed one yet.
-            ctx["placeholder_title"] = placeholder_title()
-            # The form came back with errors (e.g. empty title): hand the submitted
-            # arrangement back to the canvas so it isn't lost.
-            form = getattr(self, "form", None)
-            data = getattr(form, "data", None) if form is not None and form.is_bound else None
-            if data and data.get("_pb_layout"):
-                ctx["restore"] = {"layout": data.get("_pb_layout"),
-                                  "initial": data.get("_pb_initial") or "[]"}
-            pk = getattr(self.instance, "pk", None)
-            if pk:
-                ctx["builder_url"] = reverse("prblm_builder:builder", args=[pk]) + "?embed=1"
-            else:
-                # Brand-new, unsaved page — scope the builder to the model so you can
-                # lay it out before the first save; the sections save with the page.
-                model = type(self.instance)
-                label = f"{model._meta.app_label}.{model.__name__}"
-                ctx["builder_url"] = (
-                    reverse("prblm_builder:builder_new") + f"?model={label}&embed=1"
-                )
-                # The parent page tells which Site the new page belongs to (per-site previews).
-                request = getattr(self, "request", None)
-                match = getattr(request, "resolver_match", None)
-                parent = (match.kwargs.get("parent_page_id") if match else None)
-                if parent:
-                    ctx["builder_url"] += f"&parent={int(parent)}"
+            field_name = getattr(self.panel, "field_name", "")
+            stream, page_panels = None, []
+            for child, identifier in self.visible_children_with_identifiers:
+                if stream is None and field_name and getattr(child.panel, "field_name", None) == field_name:
+                    stream = child
+                else:
+                    page_panels.append((child, identifier))
+            ctx["stream_panel"] = stream
+            ctx["page_panels"] = page_panels
+            ctx.update(builder_context(self.request, self.instance, self.form, field_name))
             return ctx

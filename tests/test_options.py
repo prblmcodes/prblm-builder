@@ -3,6 +3,7 @@ blocks in ``tests.testapp`` (an opted-out block, a broken one, an empty one, a l
 fragment used only nested / in a non-page model), so they live outside the package."""
 import json
 import uuid
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -10,15 +11,15 @@ from django.urls import reverse
 from wagtail.images import get_image_model
 from wagtail.models import Page
 
-from prblm_builder import demo, previews, registry
-from prblm_builder.layout import reconcile
+from prblm_builder import checks, demo, registry, settings as cfg
+from tests.helpers import builder_js, config, editor_url, seed
 from tests.testapp.models import StandardPage
+
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
-
 
 def palette_names():
     _f, sb = registry.stream_block_for(StandardPage)
@@ -95,7 +96,7 @@ class OptionsTests(TestCase):
     # --- removed seed setting ---------------------------------------------------
     def test_new_block_always_seeded(self):
         _f, sb = registry.stream_block_for(StandardPage)
-        out = reconcile(sb, [], [{"type": "heading", "id": "n1", "new": True}], [])
+        out = seed(sb, "heading", "n1")
         self.assertTrue(out[0]["value"])
 
     @override_settings(PRBLM_BUILDER_SEED_NEW_BLOCKS=False)
@@ -109,30 +110,24 @@ class OptionsTests(TestCase):
         self.assertEqual(removed_settings(None), [])
 
     # --- "Not edited yet" -----------------------------------------------------------
-    def _sections(self, page):
-        r = self.client.get(reverse("prblm_builder:builder", args=[page.id]) + "?embed=1")
-        return {s["id"]: s for s in r.context["sections"]}
+    def _unedited(self, page):
+        return set(config(self.client.get(editor_url(page.id)))["unedited"])
 
     def test_seeded_section_is_unedited_until_changed(self):
         _f, sb = registry.stream_block_for(StandardPage)
-        seeded = reconcile(sb, [], [{"type": "heading", "id": "s1", "new": True}], [])
+        seeded = seed(sb, "heading", "s1")
         page = StandardPage(title="Seeded", slug="seeded-" + uuid.uuid4().hex[:6])
         page.body = json.dumps(seeded + [{"type": "heading", "value": "Written by a person", "id": "s2"}])
         Page.objects.get(depth=1).add_child(instance=page)
-        secs = self._sections(page)
-        self.assertTrue(secs["s1"]["unedited"])     # still the demo text
-        self.assertFalse(secs["s2"]["unedited"])    # real content
+        self.assertEqual(self._unedited(page), {"s1"})   # s2 is real content
 
     def test_real_source_section_is_not_flagged(self):
         """The section the demo content is *taken from* must not count as unedited."""
         __import__("prblm_builder.demo").demo.reset_caches()              # rebuild the real-content index
-        secs = self._sections(self.page)            # 'h1' is the only heading on the site
-        self.assertFalse(secs["h1"]["unedited"])
+        self.assertNotIn("h1", self._unedited(self.page))   # 'h1' is the only heading on the site
 
     def test_badge_markup_in_builder_js(self):
-        from django.contrib.staticfiles import finders
-        js = open(finders.find("prblm_builder/builder.js")).read()
-        self.assertIn("Not edited yet", js)
+        self.assertIn("Not edited yet", builder_js())
 
     # --- admin menu ------------------------------------------------------------------
     def test_page_builder_menu_has_block_library(self):
@@ -149,12 +144,10 @@ class OptionsTests(TestCase):
     # --- canvas width ------------------------------------------------------------
     @override_settings(PRBLM_BUILDER_CANVAS_WIDTH=1440)
     def test_canvas_width_reaches_builder(self):
-        r = self.client.get(reverse("prblm_builder:builder", args=[self.page.id]) + "?embed=1")
-        self.assertContains(r, 'data-canvas-width="1440"')
+        self.assertEqual(config(self.client.get(editor_url(self.page.id)))["canvasWidth"], 1440)
 
     def test_canvas_width_default(self):
-        r = self.client.get(reverse("prblm_builder:builder", args=[self.page.id]) + "?embed=1")
-        self.assertContains(r, 'data-canvas-width="1280"')
+        self.assertEqual(config(self.client.get(editor_url(self.page.id)))["canvasWidth"], 1280)
 
     # --- placeholder images --------------------------------------------------------
     @override_settings(PRBLM_BUILDER_PLACEHOLDER_IMAGES=False)
@@ -174,15 +167,15 @@ class OptionsTests(TestCase):
 
     def test_admin_tweaks_on_by_default(self):
         html = self._edit_html()
-        self.assertIn("w-form-width:has(.prblm-layout-panel)", html)
-        self.assertIn("pb-lib-link", html)
+        self.assertIn("w-form-width:has(.pb-root)", html)
+        self.assertIn("data-admin-tweaks", html)          # builder.js adds the Block library link
 
     @override_settings(PRBLM_BUILDER_ADMIN_TWEAKS=False)
     def test_admin_tweaks_off(self):
         html = self._edit_html()
-        self.assertNotIn("w-form-width:has(.prblm-layout-panel)", html)
-        self.assertNotIn("pb-lib-link", html)
-        self.assertIn("prblm-layout-panel", html)  # the Layout tab itself still works
+        self.assertNotIn("w-form-width:has(.pb-root)", html)
+        self.assertNotIn("data-admin-tweaks", html)
+        self.assertIn('class="pb-root"', html)            # the builder itself still works
 
     # --- header/footer get the page -----------------------------------------------------
     @override_settings(PRBLM_BUILDER_HEADER_TEMPLATE="testapp/header.html")
@@ -192,7 +185,6 @@ class OptionsTests(TestCase):
                             "Header for Options")
         self.assertContains(self.client.get(f"{base}?model=testapp.StandardPage&chrome=header"),
                             "Header for no page")
-
 
 
 class SiteBlockColumnsSettingTests(TestCase):
@@ -231,3 +223,47 @@ class Options09Tests(TestCase):
             self.assertEqual(cfg.block_order(), "alpha")
         with self.settings(PRBLM_BUILDER_BLOCK_ORDER="random"):
             self.assertEqual(cfg.block_order(), "usage")
+
+
+class NewSettingsTests(TestCase):
+    def test_defaults(self):
+        self.assertEqual((cfg.canvas_height(), cfg.preview_sites(), cfg.preview_template()), (900, {}, ""))
+
+    @override_settings(PRBLM_BUILDER_CANVAS_HEIGHT="oops")
+    def test_bad_canvas_height(self):
+        self.assertEqual(cfg.canvas_height(), 900)
+
+    @override_settings(PRBLM_BUILDER_CANVAS_HEIGHT=100)
+    def test_canvas_height_minimum(self):
+        self.assertEqual(cfg.canvas_height(), 300)
+
+
+class SettingsBehaviourTests(TestCase):
+    def test_defaults(self):
+        self.assertEqual((cfg.preview_body_attrs(), cfg.preview_html_attrs(), cfg.reduce_motion()),
+                         ({}, {}, True))
+
+    @override_settings(PRBLM_BUILDER_PREVIEW_BODY_ATTRS="x-data", PRBLM_BUILDER_REDUCE_MOTION=False)
+    def test_bad_values(self):
+        self.assertEqual(cfg.preview_body_attrs(), {})
+        self.assertFalse(cfg.reduce_motion())
+
+
+class RenamedSettingTests(TestCase):
+    RENAMED = {"PRBLM_BUILDER_OLD_DEMO": ("PRBLM_BUILDER_DEMO", "1.1")}
+
+    def test_old_name_still_works_and_warns(self):
+        with mock.patch.dict(cfg.RENAMED_SETTINGS, self.RENAMED), \
+                override_settings(PRBLM_BUILDER_OLD_DEMO=False):
+            self.assertFalse(cfg.demo_enabled())
+            warnings = checks.renamed_settings(None)
+        self.assertEqual([w.id for w in warnings], ["prblm_builder.W002"])
+        self.assertIn("PRBLM_BUILDER_DEMO", warnings[0].msg)
+
+    def test_new_name_wins(self):
+        with mock.patch.dict(cfg.RENAMED_SETTINGS, self.RENAMED), \
+                override_settings(PRBLM_BUILDER_OLD_DEMO=False, PRBLM_BUILDER_DEMO=True):
+            self.assertTrue(cfg.demo_enabled())
+
+    def test_no_warning_without_old_names(self):
+        self.assertEqual(checks.renamed_settings(None), [])

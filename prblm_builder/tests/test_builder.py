@@ -52,14 +52,18 @@ class BuilderTests(TestCase):
             self.skipTest("no builder-enabled page model in this project")
         self.client.force_login(self.admin)
 
+    def scope(self):
+        return f"page={self.page.id}"
+
     def test_enabled_models_discovered(self):
         self.assertTrue(registry.enabled_page_models())
 
-    def test_builder_page_renders(self):
-        r = self.client.get(reverse("prblm_builder:builder", args=[self.page.id]) + "?embed=1")
+    def test_editor_shows_the_builder(self):
+        r = self.client.get(reverse("wagtailadmin_pages:edit", args=[self.page.id]))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "pb-canvas")
-        self.assertContains(r, "pb-pitem")  # palette has blocks
+        self.assertContains(r, 'id="pb-canvas"')
+        self.assertContains(r, "pb-pitem")            # the palette has blocks
+        self.assertContains(r, 'id="pb-config"')
 
     def test_builder_alone_opens_the_page_editor(self):
         """There's no standalone builder: pages are saved only through Wagtail's editor."""
@@ -67,26 +71,45 @@ class BuilderTests(TestCase):
         self.assertRedirects(r, reverse("wagtailadmin_pages:edit", args=[self.page.id]),
                              fetch_redirect_response=False)
 
-    def test_autoenable_adds_layout_tab(self):
-        """The plugin injects a Layout tab + save wiring into enabled page models."""
+    def test_one_content_tab_holds_the_builder(self):
+        """The plugin merges the StreamField's tab into the builder: one first tab with the
+        builder panel, and the save form on the model."""
         from prblm_builder.forms import LayoutBuilderForm
-        headings = [getattr(c, "heading", "") for c in self.model.get_edit_handler().children]
-        self.assertIn("Layout", headings)
+        from prblm_builder.panels import LayoutBuilderPanel
+        tabs = self.model.get_edit_handler().children
+        self.assertTrue(any(isinstance(c, LayoutBuilderPanel) for c in tabs[0].children))
+        self.assertNotIn("Layout", [getattr(c, "heading", "") for c in tabs])
         self.assertTrue(issubclass(self.model.base_form_class, LayoutBuilderForm))
 
-    def test_builder_new_renders_for_a_model(self):
-        """A brand-new (unsaved) page can be laid out via the model-scoped builder."""
-        label = f"{self.model._meta.app_label}.{self.model.__name__}"
-        r = self.client.get(reverse("prblm_builder:builder_new") + f"?model={label}")
+    def test_new_page_gets_the_builder(self):
+        args = [self.model._meta.app_label, self.model._meta.model_name, self.parent.id]
+        r = self.client.get(reverse("wagtailadmin_pages:add", args=args))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "pb-pitem")   # palette present
-        self.assertContains(r, f"model={label}")  # scoped to the model, no page id
+        self.assertContains(r, 'id="pb-canvas"')
+        label = f"{self.model._meta.app_label}.{self.model.__name__}"
+        self.assertContains(r, f"model={label}")      # scoped to the model, no page id
 
-    def test_preview_demo_and_real(self):
+    def test_new_section_is_wagtail_form_state(self):
+        url = reverse("prblm_builder:new_section") + f"?{self.scope()}&block=rich_text"
+        data = self.client.get(url).json()
+        self.assertEqual(data["type"], "rich_text")
+        self.assertIn("state", data)
+        self.assertTrue(data["seeded"]["hash"])
+
+    def test_preview_demo_and_unsaved_section(self):
         base = reverse("prblm_builder:preview")
-        self.assertEqual(self.client.get(f"{base}?page={self.page.id}&block=rich_text&demo=1").status_code, 200)
-        sid = getattr(self.page, self.field)[0].id
-        self.assertEqual(self.client.get(f"{base}?page={self.page.id}&section={sid}&block=rich_text").status_code, 200)
+        self.assertEqual(self.client.get(f"{base}?{self.scope()}&block=rich_text").status_code, 200)
+        # A section as it is in the editor right now (its form fields, renumbered as the
+        # field's only section).
+        f = self.field
+        post = {f"{f}-count": "1", f"{f}-0-type": "rich_text", f"{f}-0-deleted": "",
+                f"{f}-0-order": "0", f"{f}-0-id": "a1",
+                f"{f}-0-value": json.dumps({"blocks": [{"key": "k", "text": "UNSAVED TEXT", "type": "unstyled",
+                                                        "depth": 0, "inlineStyleRanges": [],
+                                                        "entityRanges": []}], "entityMap": {}})}
+        r = self.client.post(f"{base}?{self.scope()}", post)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "UNSAVED TEXT")
 
     def test_block_library_and_every_block_preview(self):
         """The Block library renders, and every block gets a demo preview (synthesised
@@ -95,13 +118,12 @@ class BuilderTests(TestCase):
         self.assertEqual(r.status_code, 200)
         skipped = {b["name"] for b in r.context["unpreviewable"]}  # listed separately
         base = reverse("prblm_builder:preview")
-        for _group, items in registry.grouped_all_blocks():
-            for name, _block, _label in items:
-                if name in skipped:
-                    continue
-                r = self.client.get(f"{base}?block={name}")
-                self.assertEqual(r.status_code, 200, name)
-                self.assertNotContains(r, "Preview unavailable", msg_prefix=name)
+        for name in registry.all_blocks():
+            if name in skipped:
+                continue
+            r = self.client.get(f"{base}?block={name}")
+            self.assertEqual(r.status_code, 200, name)
+            self.assertNotContains(r, "Preview unavailable", msg_prefix=name)
 
     def test_preview_bad_params_are_404(self):
         base = reverse("prblm_builder:preview")
@@ -109,72 +131,10 @@ class BuilderTests(TestCase):
                    "page=abc&block=rich_text", "block=no_such_block"):
             self.assertEqual(self.client.get(f"{base}?{qs}").status_code, 404, qs)
 
-    def test_preview_of_page_needs_edit_permission(self):
+    def test_page_scoped_views_need_edit_permission(self):
         User = get_user_model()
         nobody = User.objects.create_user("pb-nobody", "n@example.com", "pw")
         self.client.force_login(nobody)
-        sid = getattr(self.page, self.field)[0].id
-        r = self.client.get(reverse("prblm_builder:preview") + f"?page={self.page.id}&section={sid}")
-        self.assertNotEqual(r.status_code, 200)
-
-
-class ReconcileTests(TestCase):
-    """Unit-test the Layout-tab reconciler — the part that could lose content if
-    wrong (dropping or resurrecting blocks). No HTTP, just the pure function."""
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        model = _enabled_model()
-        cls.model = model
-        if model:
-            cls.field, cls.sb = registry.stream_block_for(model)
-
-    def setUp(self):
-        if not self.model:
-            self.skipTest("no builder-enabled page model in this project")
-
-    def _raw(self, *ids):
-        return [{"type": "rich_text", "value": "<p>%s</p>" % i, "id": i} for i in ids]
-
-    def _reconcile(self, current, layout, initial):
-        from prblm_builder.layout import reconcile
-        return reconcile(self.sb, current, layout, initial)
-
-    def test_reorder_keeps_content(self):
-        out = self._reconcile(self._raw("a", "b"),
-                              [{"type": "rich_text", "id": "b"}, {"type": "rich_text", "id": "a"}],
-                              ["a", "b"])
-        self.assertEqual([d["id"] for d in out], ["b", "a"])
-        self.assertIn("a", out[1]["value"])  # content preserved, not reset
-
-    def test_layout_delete_drops_block(self):
-        out = self._reconcile(self._raw("a", "b"),
-                              [{"type": "rich_text", "id": "a"}], ["a", "b"])
-        self.assertEqual([d["id"] for d in out], ["a"])
-
-    def test_new_block_seeded_not_dropped(self):
-        out = self._reconcile(self._raw("a"),
-                              [{"type": "rich_text", "id": "a"},
-                               {"type": "rich_text", "id": "new1", "new": True}], ["a"])
-        self.assertEqual([d["id"] for d in out], ["a", "new1"])
-
-    def test_native_add_is_kept(self):
-        # 'x' was added in the Content tab after the Layout tab loaded (not in initial)
-        # and the layout doesn't mention it → it must survive, not be dropped.
-        out = self._reconcile(self._raw("a", "x"),
-                              [{"type": "rich_text", "id": "a"}], ["a"])
-        self.assertIn("x", [d["id"] for d in out])
-
-    def test_native_delete_not_resurrected(self):
-        # 'b' was deleted in the Content tab (gone from content) but is still listed in
-        # a stale layout as an existing block → it must stay gone, not come back.
-        out = self._reconcile(self._raw("a"),
-                              [{"type": "rich_text", "id": "a"}, {"type": "rich_text", "id": "b"}],
-                              ["a", "b"])
-        self.assertEqual([d["id"] for d in out], ["a"])
-
-    def test_absent_layout_is_noop_upstream(self):
-        # No layout fields → the form leaves body untouched (tested here as: an empty
-        # layout list drops everything, which is why the form guards on presence).
-        self.assertEqual(self._reconcile(self._raw("a"), [], ["a"]), [])
+        for name in ("preview", "new_section"):
+            r = self.client.get(reverse(f"prblm_builder:{name}") + f"?{self.scope()}&block=rich_text")
+            self.assertNotEqual(r.status_code, 200, name)

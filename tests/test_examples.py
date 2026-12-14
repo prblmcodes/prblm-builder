@@ -1,20 +1,22 @@
 """The examples in docs/EXAMPLES.md really work (the code lives in tests/examples/)."""
 import json
 import uuid
-
-from django.contrib.auth import get_user_model
 from unittest import skipUnless
 
+from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from wagtail.models import Page
 
 from prblm_builder import previews, registry
-from prblm_builder.compat import HAS_FORM_LAYOUT
 from prblm_builder.blocks import builder_blocks
 from prblm_builder.blocks.fields import body_blocks
+from prblm_builder.compat import HAS_FORM_LAYOUT
+from prblm_builder.mixins import builder_setting_names
 from tests.examples.blocks import PromoBlock
 from tests.examples.models import ArticlePage, LandingPage
+from tests.helpers import config, demo_value, editor_url, seed
+
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
@@ -32,9 +34,11 @@ class ExamplesTests(TestCase):
     def setUp(self):
         self.client.force_login(get_user_model().objects.create_superuser("ex", "ex@example.com", "pw"))
 
-    def test_a_own_blocks_page_gets_the_layout_tab(self):
-        headings = [c.heading for c in ArticlePage.get_edit_handler().children]
-        self.assertEqual(headings[:2], ["Layout", "Content"])
+    def test_a_own_blocks_page_gets_the_builder(self):
+        from prblm_builder.panels import LayoutBuilderPanel
+        tabs = ArticlePage.get_edit_handler().children
+        self.assertEqual([c.heading for c in tabs][:2], ["Content", "Promote"])
+        self.assertIsInstance(tabs[0].children[0], LayoutBuilderPanel)
 
     def test_a_palette_hides_the_nested_button(self):
         self.assertEqual(palette(ArticlePage), {"heading", "paragraph", "promo"})
@@ -42,13 +46,13 @@ class ExamplesTests(TestCase):
     def test_heading_uses_its_preview_value_and_description(self):
         _f, sb = registry.stream_block_for(ArticlePage)
         heading = sb.child_blocks["heading"]
-        self.assertEqual(previews.demo_value(heading, "heading"), "A heading for the next part of the page")
+        self.assertEqual(demo_value(heading, "heading"), "A heading for the next part of the page")
         self.assertEqual(registry.block_description(heading), "A large heading that starts a new part of the page.")
 
     @skipUnless(HAS_FORM_LAYOUT, "Wagtail 8.1+ settings area")
     def test_promo_settings_panel_and_content_tab(self):
         block = PromoBlock()
-        self.assertEqual([f["name"] for f in registry.settings_schema(block)], ["background", "anchor_id"])
+        self.assertEqual(builder_setting_names(block), ["background", "anchor_id"])
         self.assertEqual(block.meta.form_layout.settings, ["background", "anchor_id"])
 
     def test_promo_template_uses_the_settings(self):
@@ -60,9 +64,8 @@ class ExamplesTests(TestCase):
         self.assertIn('href="#go"', html)
 
     def test_new_promo_section_starts_with_its_preview_value(self):
-        from prblm_builder.layout import reconcile
         _f, sb = registry.stream_block_for(ArticlePage)
-        out = reconcile(sb, [], [{"type": "promo", "id": "p1", "new": True}], [])
+        out = seed(sb, "promo", "p1")
         self.assertEqual(out[0]["value"]["title"], "Spring sale: 20% off everything")
 
     def test_b_landing_page_mixes_builtins_and_own_blocks(self):
@@ -82,10 +85,10 @@ class ExamplesTests(TestCase):
         page = Page.objects.get(depth=2).add_child(instance=ArticlePage(
             title="Ex", slug="ex-" + uuid.uuid4().hex[:5],
             body=json.dumps([{"type": "promo", "id": "p1", "value": {"title": "Saved promo", "background": "light"}}])))
-        r = self.client.get(reverse("prblm_builder:builder", args=[page.id]) + "?embed=1")
+        r = self.client.get(editor_url(page.id))
         self.assertEqual(r.status_code, 200)
-        self.assertIn("promo", r.context["settings_schema"])
-        self.assertEqual(r.context["sections"][0]["settings"]["background"], "light")
+        self.assertEqual(config(r)["settings"]["promo"]["names"], ["background", "anchor_id"])
+        self.assertContains(r, "Saved promo")
 
 
 class ReuseLinkBlockTests(TestCase):

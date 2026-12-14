@@ -1,5 +1,54 @@
 # Changelog
 
+## 2.0.0 — unreleased
+
+**One editor.** The Layout and Content tabs are merged: the page editor's **Content** tab
+is the builder, and a section's words and images are edited right on it. No code changes
+needed — see [1.x → 2.0](docs/UPGRADING.md#notes-per-version).
+
+**Changed**
+- **Edit a section on the canvas:** ✎ in its toolbar, a double-click, or right-click →
+  **Edit…** opens its fields in the sidebar (Wagtail's own form for it, ~440px wide,
+  resizable, width remembered). The canvas updates **as you type**; **Back** returns to the
+  section list.
+- **Section settings** (`Meta.builder_settings`) are shown under "Section settings" in the
+  section editor (backgrounds as swatches) instead of a ⚙ popover.
+- The page's other Content fields (title, intro, other StreamFields…) are in the sidebar's
+  **Page** tab, for every page type.
+- **Undo / redo** also covers typing: one step per field (a pause of about a second or
+  moving to another field ends a step).
+- The builder drives **Wagtail's own StreamField editor**, so Save draft / Publish save
+  the page exactly as Wagtail does; auto-save and the unsaved-changes warning see every
+  change. New pages are built directly, also on Wagtail 7.0 — no "Save draft now" first.
+- A refused save opens the section (or the Page tab) with the problem.
+- The builder renders in the editor page itself (no inner frame around it); each section's
+  preview is rendered from its current, unsaved form values.
+- **Block library:** each card says where its example comes from — "Example from:
+  ⟨page⟩", "Example written in the block's code", "Built-in example", or "Placeholder —
+  publish a page that uses this block to show real content here."
+- **Demo text is tracked field by field.** A demo section someone partly edited lends only
+  the fields they changed to other pages' new sections and the Block library (before, its
+  leftover demo text counted as real content). Migration `prblm_builder.0002` adds the
+  per-field record; sections recorded before keep working as before.
+
+**Removed**
+- The separate **Layout** tab, the sync between it and the Content tab, the "Save draft
+  now" banner, the "Untitled page N" placeholder title and its publish question, the
+  "Layout changes can't be saved" bar (if the builder can't connect to a future Wagtail,
+  Wagtail's own StreamField editor is shown instead), the ⚙ popover and the
+  `check-setting/` admin URL.
+- Internals: `layout.py` (`reconcile`), `previews.demo_value`, `registry.check_setting`,
+  `registry.settings_schema` (now `swatch_choices`), `registry.grouped_all_blocks`,
+  `builder.html`. None of these were covered by the compatibility promise.
+- Unused code for tablet / mobile canvas widths (there were no buttons to switch to them).
+
+**Kept** — everything 1.x promised: settings, hooks, `LayoutBuilderPanel`,
+`LayoutBuilderForm`, `BuilderSettingsMixin`, `builder_blocks()`, block options, template
+tags, built-in blocks. A 1.x-style "Layout" tab set up by hand is merged automatically.
+
+**Tests** are grouped by feature (`tests/test_editor.py`, `test_canvas.py`,
+`test_demo_content.py`…) instead of by release.
+
 ## 1.0.0 — 2026-12-14
 
 The first stable release: the Layout tab, demo content, previews, Block library and
