@@ -95,12 +95,9 @@ class VersionNoteTests(TestCase):
         meta = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
         self.assertEqual(prblm_builder.__version__, meta["version"])
 
-    def test_shown_in_the_sidebar_and_the_library(self):
-        import wagtail
-
+    def test_shown_in_the_page_builder_menu(self):
         import prblm_builder
         self.client.force_login(get_user_model().objects.create_superuser("vn", "vn@example.com", "pw"))
-        label = f"prblm-builder {prblm_builder.__version__} · Wagtail {wagtail.__version__}"
-        html = self.client.get(reverse("prblm_builder:builder_new") + "?model=testapp.StandardPage&embed=1").content.decode()
-        self.assertIn(label, html)
-        self.assertIn(label, self.client.get(reverse("prblm_builder:demo")).content.decode())
+        html = self.client.get(reverse("wagtailadmin_home")).content.decode()
+        self.assertIn(f"prblm-builder v{prblm_builder.__version__}", html)
+        self.assertNotIn("pb-version", self.client.get(reverse("prblm_builder:demo")).content.decode())

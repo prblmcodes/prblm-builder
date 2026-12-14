@@ -16,7 +16,7 @@ can't be previewed are listed at the bottom with the reason — and check the
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Which version is running? | Shown at the foot of the Layout tab's sidebar and in the Block library's header ("prblm-builder 1.0.0 · Wagtail 8.1.1"; 1.0+). Also `python -c "import prblm_builder; print(prblm_builder.__version__)"`. |
+| Which version is running? | Open **Page builder** in the admin menu: the version is at the foot of the menu ("prblm-builder v1.0.0"; 1.0+). Wagtail's is under **Settings**. Also `python -c "import prblm_builder; print(prblm_builder.__version__)"`. |
 | `pip install` leaves the old version | Same version number already installed → add `--force-reinstall --no-deps`. |
 | `pip` wants to upgrade (or refuses) Wagtail/Django | Fixed in 0.9.0: the plugin only needs Wagtail 7.0+. Upgrade the plugin. |
 | `ImportError … BlockGroup` / `No module named 'wagtail.admin.telepath'` / `NodeNotFoundError … 0098_apitoken` | Wagtail older than 8.1 with plugin 0.8 or earlier → upgrade to 0.9.0. |

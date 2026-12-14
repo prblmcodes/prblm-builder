@@ -28,9 +28,24 @@ def register_builder_urls():
 MENU_HOOK = "register_prblm_builder_menu_item"
 
 
+class PageBuilderMenuItem(SubmenuMenuItem):
+    """The "Page builder" admin menu, with the plugin's version at the foot of its flyout
+    (like Wagtail's "Wagtail v…" under Settings)."""
+
+    def render_component(self, request):
+        from wagtail.admin.ui.sidebar import SubMenuItem
+
+        from . import __version__
+        return SubMenuItem(
+            self.name, self.label, self.menu.render_component(request),
+            icon_name=self.icon_name, classname=self.classname, attrs=self.attrs,
+            footer_text=f"prblm-builder v{__version__}",
+        )
+
+
 @hooks.register("register_admin_menu_item")
 def register_page_builder_menu():
-    return SubmenuMenuItem(
+    return PageBuilderMenuItem(
         "Page builder",
         Menu(register_hook_name=MENU_HOOK),
         name="prblm-builder",
