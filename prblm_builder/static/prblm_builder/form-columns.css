@@ -5,7 +5,8 @@
    long text, rich text, lists and nested blocks full width; hidden fields take no space.
    form-columns.js only adds one touch-up: a short field left without a partner gets
    `pb-col-full`. Forms marked `pbk-form` (the built-in blocks, the Theme page) always;
-   the site's own blocks too with PRBLM_BUILDER_SITE_BLOCK_COLUMNS (form-columns-site.css).
+   the site's own blocks too with PRBLM_BUILDER_SITE_BLOCK_COLUMNS (form-columns-site.css);
+   every block in the builder's section dialog (`.pb-edit`, at the end of this file).
    If Wagtail's markup changes, nothing matches and forms keep their normal look. */
 
 .pbk-form,
@@ -39,7 +40,8 @@
 
 /* Narrow forms: one column. */
 @container (max-width: 719px){
-  .pbk-form > *, .pbk-form .struct-block > *, .pbk-form [data-block-settings] > *,
+  .pbk-form:not(.pb-edit *) > *, .pbk-form:not(.pb-edit *) .struct-block > *,
+  .pbk-form:not(.pb-edit *) [data-block-settings] > *,
   .w-panel.pbk-form > .w-panel__content > *{grid-column:1 / -1 !important}
 }
 
@@ -61,3 +63,36 @@
 /* The block's settings area: a divider underneath while it's open. */
 .pbk-form [data-block-settings]:not([hidden]){padding-bottom:18px;margin-bottom:18px;
   border-bottom:1px solid var(--w-color-border-furniture, #e6e6e6)}
+
+/* ---------- the builder's section dialog: every block, at every level ----------
+   Same rules for the site's own blocks as for the built-ins, without a setting: short
+   fields two per row; rich text, text areas, lists, streams and nested groups full width;
+   a short field without a partner full width. One column only when really narrow. */
+.pb-edit .struct-block,
+.pb-edit [data-block-settings]:not([hidden]),
+.pb-edit .pb-edit-settings:not([hidden]){
+  display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;
+  align-items:end;container-type:inline-size;
+}
+.pb-edit .struct-block > *,
+.pb-edit [data-block-settings] > *,
+.pb-edit .pb-edit-settings > *{grid-column:1 / -1;min-width:0}
+.pb-edit .struct-block > [data-contentpath],
+.pb-edit [data-block-settings] > [data-contentpath],
+.pb-edit .pb-edit-settings > [data-contentpath]{grid-column:auto}
+.pb-edit .struct-block > [data-contentpath]:has(textarea, .Draftail-Editor, [data-draftail-input], [data-streamfield-list-container], [data-streamfield-list-count], [data-streamfield-stream-container], [data-contentpath]),
+.pb-edit [data-block-settings] > [data-contentpath]:has(textarea, .Draftail-Editor, [data-draftail-input], [data-streamfield-list-container], [data-streamfield-list-count], [data-streamfield-stream-container], [data-contentpath]),
+.pb-edit .pb-edit-settings > [data-contentpath]:has(textarea, .Draftail-Editor, [data-draftail-input], [data-streamfield-list-container], [data-streamfield-list-count], [data-streamfield-stream-container], [data-contentpath]),
+.pb-edit .pb-col-full{grid-column:1 / -1 !important}
+@container (max-width: 419px){
+  .pb-edit .struct-block > *, .pb-edit [data-block-settings] > *,
+  .pb-edit .pb-edit-settings > *{grid-column:1 / -1 !important}
+}
+.pb-edit .w-field{display:block;width:100%}
+.pb-edit select,
+.pb-edit input[type="text"], .pb-edit input[type="email"], .pb-edit input[type="url"],
+.pb-edit input[type="number"], .pb-edit input[type="date"], .pb-edit input[type="color"],
+.pb-edit .w-field__input{width:100%;max-width:none}
+.pb-edit .chooser{display:block;width:100%;box-sizing:border-box;padding:8px 12px;
+  border:1px solid var(--w-color-border-field-default, #c8c8d0);border-radius:.3125rem}
+.pb-edit .chooser.blank{border-style:dashed}

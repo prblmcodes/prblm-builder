@@ -16,7 +16,7 @@
 .struct-block > .pb-col-full,
 [data-block-settings] > .pb-col-full{grid-column:1 / -1 !important}
 @container (max-width: 719px){
-  .struct-block > *, [data-block-settings] > *{grid-column:1 / -1 !important}
+  .struct-block:not(.pb-edit *) > *, [data-block-settings]:not(.pb-edit *) > *{grid-column:1 / -1 !important}
 }
 
 .struct-block .w-field{display:block;width:100%}

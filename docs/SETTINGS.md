@@ -62,7 +62,7 @@ A block can also hide itself — see [Hiding a block](GUIDE.md#hiding-a-block).
 | Setting | Default | What it does |
 |---|---|---|
 | `PRBLM_BUILDER_ADMIN_TWEAKS` | `True` | Two extras in the **page editor** that rely on Wagtail admin internals. Set `False` if a Wagtail upgrade breaks them — the builder and saving keep working. See the table below. |
-| `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` | `False` | `True` = your **own** blocks' fields use the two-column layout too (short fields side by side, long ones full width; one column on narrow screens). The built-in blocks and the Theme page always use it. |
+| `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` | `False` | `True` = your **own** blocks' fields use the two-column layout everywhere in the admin too (short fields side by side, long ones full width; one column on narrow screens). The built-in blocks and the Theme page always use it, and so does every block in the builder's section dialog. |
 
 What `PRBLM_BUILDER_ADMIN_TWEAKS` changes (in the page editor only — not the Block library page or the canvas itself):
 

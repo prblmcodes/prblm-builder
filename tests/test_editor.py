@@ -58,7 +58,23 @@ class ContentTabTests(TestCase):
                 root = html.index('class="pb-root"')
                 self.assertLess(root, html.index('id="pb-tab-page"'))
                 self.assertLess(html.index('id="pb-tab-page"'), html.index('name="title"'))
-                self.assertLess(html.index('id="pb-tab-edit"'), html.index('id="body" data-block'))
+                self.assertLess(html.index('id="pb-edit"'), html.index('id="body" data-block'))
+
+    def test_section_editor_is_a_dialog_with_content_and_settings_tabs(self):
+        page = Page.objects.get(depth=2).add_child(
+            instance=StandardPage(title="Dlg", slug="dlg-" + uuid.uuid4().hex[:5]))
+        html = self.client.get(reverse("wagtailadmin_pages:edit", args=[page.id])).content.decode()
+        dialog = html[html.index('class="pb-modal"'):html.index('class="pb-toast"')]
+        self.assertIn('role="dialog"', dialog)
+        self.assertIn('aria-modal="true"', dialog)
+        self.assertIn('data-pb-backdrop', dialog)                    # a click on the dimmed page closes it
+        self.assertIn('data-edit-tab="content"', dialog)
+        self.assertIn('data-edit-tab="settings"', dialog)
+        self.assertIn('>Done<', dialog)
+        self.assertNotIn("data-pb-back ", html)                       # the sidebar editor's Back is gone
+        # The dialog stays inside the edit form, so its fields save with the page.
+        form = html.rindex("<form", 0, html.index('class="pb-root"'))   # the edit form around the builder
+        self.assertGreater(html.index("</form>", form), html.index('id="body" data-block'))
 
 
 class EditorSetupTests(TestCase):

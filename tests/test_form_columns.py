@@ -48,6 +48,29 @@ class FormColumnsTests(TestCase):
         self.assertIn("pbk-form", LinkBlock().meta.form_classname)
 
 
+class DialogColumnsTests(TestCase):
+    """In the builder's section dialog every block gets two columns, at every level."""
+
+    def css(self, name):
+        from pathlib import Path
+        import prblm_builder
+        return (Path(prblm_builder.__file__).parent / "static" / "prblm_builder" / name).read_text()
+
+    def test_every_block_in_the_dialog_without_a_setting(self):
+        css = self.css("form-columns.css")
+        for sel in (".pb-edit .struct-block,", ".pb-edit .pb-edit-settings:not([hidden])"):
+            self.assertIn(sel, css)
+        self.assertIn(".pb-edit .struct-block, .pb-edit [data-block-settings], .pb-edit .pb-edit-settings",
+                      self.css("form-columns.js"))
+
+    def test_the_narrow_form_rule_leaves_the_dialog_alone(self):
+        # The dialog is ~720px inside: the 720px one-column rule would undo its columns.
+        narrow = self.css("form-columns.css").split("@container (max-width: 719px)")[1].split("}")[0]
+        self.assertIn(":not(.pb-edit *)", narrow)
+        site = self.css("form-columns-site.css").split("@container (max-width: 719px)")[1].split("}")[0]
+        self.assertIn(":not(.pb-edit *)", site)
+
+
 class ThemeFormColumnsTests(TestCase):
     def test_theme_groups_marked_for_two_columns(self):
         from prblm_builder.blocks.models import ThemeSettings

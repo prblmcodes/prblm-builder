@@ -21,7 +21,9 @@
   var canvas = root.querySelector("#pb-canvas");
   var empty = root.querySelector("#pb-empty");
   var toast = root.querySelector("#pb-toast");
-  var editTab = root.querySelector("#pb-tab-edit");
+  var modal = root.querySelector("[data-pb-modal]");
+  var editTab = root.querySelector("#pb-edit");             // the section dialog
+  var editTabs = root.querySelector("[data-pb-edit-tabs]"); // its Content | Settings tabs
   var editTitle = root.querySelector("[data-pb-edit-title]");
   var settingsBox = root.querySelector("[data-pb-settings]");
   var LABELS = CFG.labels || {};
@@ -435,7 +437,6 @@
   }
   function showSettings(child) {
     var meta = SETTINGS[child.type];
-    settingsBox.hidden = true;
     if (!meta || !meta.names || !meta.names.length) return;
     meta.names.forEach(function (name) {
       var w = fieldWrapper(child, name);
@@ -446,7 +447,6 @@
       var select = w.querySelector("select");
       if (sw && select && !w.querySelector(".pb-swatches")) addSwatches(w, select, sw);
     });
-    settingsBox.hidden = !moved.length;
     // Wagtail 8.1's own settings area (BuilderSettingsMixin), now empty: hide it meanwhile.
     child.element.querySelectorAll("[data-block-settings]").forEach(function (area) {
       if (!area.querySelector("[data-contentpath]")) {
@@ -461,8 +461,22 @@
       if (m[1]) m[1].insertBefore(m[0], m[2] && m[2].parentNode === m[1] ? m[2] : null);
     });
     moved = [];
-    settingsBox.hidden = true;
   }
+  // The dialog's Content | Settings tabs: only for a section with settings.
+  function showEditTab(name) {
+    var has = moved.some(function (m) { return !m[3]; });
+    editTabs.hidden = !has;
+    if (!has) name = "content";
+    editTabs.querySelectorAll("[data-edit-tab]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.editTab === name ? "true" : "false");
+    });
+    editTab.querySelector(".pb-edit-body").hidden = name !== "content";
+    settingsBox.hidden = name !== "settings";
+    editTab.querySelector(".pb-edit-scroll").scrollTop = 0;
+  }
+  editTabs.querySelectorAll("[data-edit-tab]").forEach(function (b) {
+    b.addEventListener("click", function () { showEditTab(b.dataset.editTab); });
+  });
   // Background choices as colour swatches (the select stays, hidden, and holds the value).
   function addSwatches(wrapper, select, colors) {
     var box = document.createElement("div");
@@ -494,30 +508,31 @@
     select.parentNode.insertBefore(box, select);
   }
 
-  function openEditor(id) {
+  var lastFocus = null;
+  function openEditor(id, tab) {
     var child = childById(id);
     if (!child) return;
     if (editing && editing !== String(id)) closeEditor(true);
     commitFields();
+    if (!editing) lastFocus = document.activeElement;
     editing = String(id);
     children().forEach(function (c) { if (c.element) c.element.classList.toggle("pb-active", c === child); });
     expand(child);
     editTitle.textContent = labelFor(child.type);
     showSettings(child);
-    showTab("edit");
-    root.classList.add("pb-editing");
-    applyPaletteWidth();
-    var sec = sectionEl(id);
-    select(sec);
-    reveal(sec);
+    showEditTab(tab || "content");
+    modal.hidden = false;
+    document.documentElement.classList.add("pb-modal-open");
+    wrap.setAttribute("inert", "");
+    select(sectionEl(id));
     fieldBase = { id: editing, state: child.block.getState(), sig: signature(child) };
     lastSig = fieldBase.sig;
     clearInterval(pollTimer);
     pollTimer = setInterval(poll, 500);
-    setTimeout(refitAll, 220);
     updateFillHint();
-    var first = editTab.querySelector(".pb-active input:not([type=hidden]), .pb-active textarea, .pb-active select, .pb-active [contenteditable=true]");
-    if (first && !first.closest("[data-pb-settings]")) { try { first.focus({ preventScroll: true }); } catch (e) {} }
+    var box = tab === "settings" ? settingsBox : editTab.querySelector(".pb-edit-body");
+    var first = box.querySelector("input:not([type=hidden]), textarea, select:not(.pb-swatch-select), [contenteditable=true], .pb-swatch");
+    try { (first || editTab).focus({ preventScroll: true }); } catch (e) {}
   }
   function closeEditor(switching) {
     if (!editing) return;
@@ -530,15 +545,32 @@
     fieldBase = null;
     children().forEach(function (c) { if (c.element) c.element.classList.remove("pb-active"); });
     if (!switching) {
-      root.classList.remove("pb-editing");
-      applyPaletteWidth();
-      showTab("sections");
-      setTimeout(refitAll, 220);
-      if (sec) { try { sec.querySelector('[data-act="edit"]').focus({ preventScroll: true }); } catch (e) {} }
+      modal.hidden = true;
+      document.documentElement.classList.remove("pb-modal-open");
+      wrap.removeAttribute("inert");
+      // Show the result: scroll the canvas to the section and outline it for a moment.
+      if (sec) {
+        reveal(sec);
+        sec.classList.remove("pb-flash"); void sec.offsetWidth; sec.classList.add("pb-flash");
+        setTimeout(function () { sec.classList.remove("pb-flash"); }, 1600);
+      }
+      var back = sec && sec.querySelector('[data-act="edit"]');
+      try { (back || lastFocus || root).focus({ preventScroll: true }); } catch (e) {}
+      lastFocus = null;
     }
     updateFillHint();
   }
-  editTab.querySelector("[data-pb-back]").addEventListener("click", function () { closeEditor(); });
+  // Done, ✕, or a click on the dimmed page (pressed and released there: not the end of a
+  // text selection that started in a field).
+  editTab.querySelectorAll("[data-pb-close]").forEach(function (b) {
+    b.addEventListener("click", function () { closeEditor(); });
+  });
+  var backdrop = modal.querySelector("[data-pb-backdrop]"), downOnBackdrop = false;
+  backdrop.addEventListener("mousedown", function () { downOnBackdrop = true; });
+  document.addEventListener("mouseup", function (e) {
+    if (downOnBackdrop && e.target === backdrop && editing) closeEditor();
+    downOnBackdrop = false;
+  });
 
   /* ---------- live preview + undo steps while a section is open ---------- */
   var pollTimer = null, lastSig = null, changedAt = 0, fieldBase = null, previewTimer = null;
@@ -775,9 +807,12 @@
     else if (k === "v" && clip) { e.preventDefault(); if (sel) act(sel, "paste-below"); else paste(children().length); }
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && editing && !document.querySelector(".modal.show, .modal.in, dialog[open]") && editTab.contains(document.activeElement || null)) {
-      closeEditor();
-    }
+    if (e.key !== "Escape" || !editing || e.defaultPrevented) return;
+    // One of Wagtail's own pop-ups is open (a chooser, a link dialog, a block menu): Esc is theirs.
+    if (document.querySelector(".modal.show, .modal.in, dialog[open], [data-tippy-root] [role='listbox'], [data-tippy-root] [role='menu'], [data-tippy-root] input")) return;
+    var a = document.activeElement;
+    if (a && a !== document.body && !editTab.contains(a)) return;
+    closeEditor();
   });
 
   // Right-click menu on a section.
@@ -843,18 +878,15 @@
 
   /* ---------- sidebar tabs (Sections | Page; the section editor) ---------- */
   var tabBtns = Array.prototype.slice.call(root.querySelectorAll(".pb-tabs [data-tab]"));
-  var tabsBar = root.querySelector(".pb-tabs");
   function showTab(name) {
     tabBtns.forEach(function (b) {
       var on = b.dataset.tab === name;
       b.setAttribute("aria-pressed", on ? "true" : "false");
       root.querySelector("#" + b.getAttribute("aria-controls")).hidden = !on;
     });
-    editTab.hidden = name !== "edit";
-    tabsBar.hidden = name === "edit";
   }
   tabBtns.forEach(function (b) {
-    b.addEventListener("click", function () { if (editing) closeEditor(true); root.classList.remove("pb-editing"); applyPaletteWidth(); showTab(b.dataset.tab); });
+    b.addEventListener("click", function () { showTab(b.dataset.tab); });
   });
 
   // "Page" options (header / footer…) write into real fields of the edit form, so they save
@@ -983,11 +1015,9 @@
   });
 
   /* ---------- sidebar width (divider), wider preview ---------- */
-  var W_KEY = "prblm-builder:width", widths = { list: 300, edit: 440 };
-  try { var saved = JSON.parse(window.localStorage.getItem(W_KEY) || "{}"); if (saved.list) widths.list = saved.list; if (saved.edit) widths.edit = saved.edit; } catch (e) {}
-  function applyPaletteWidth() {
-    wrap.style.setProperty("--pb-pal", (root.classList.contains("pb-editing") ? widths.edit : widths.list) + "px");
-  }
+  var W_KEY = "prblm-builder:width", widths = { list: 300 };
+  try { var saved = JSON.parse(window.localStorage.getItem(W_KEY) || "{}"); if (saved.list) widths.list = saved.list; } catch (e) {}
+  function applyPaletteWidth() { wrap.style.setProperty("--pb-pal", widths.list + "px"); }
   applyPaletteWidth();
   var divider = root.querySelector(".pb-divider"), dragging = false;
   divider.addEventListener("pointerdown", function (e) {
@@ -997,8 +1027,8 @@
   });
   window.addEventListener("pointermove", function (e) {
     if (!dragging) return;
-    var w = Math.round(Math.max(200, Math.min(760, e.clientX - wrap.getBoundingClientRect().left)));
-    widths[root.classList.contains("pb-editing") ? "edit" : "list"] = w;
+    var w = Math.round(Math.max(200, Math.min(600, e.clientX - wrap.getBoundingClientRect().left)));
+    widths.list = w;
     applyPaletteWidth();
   });
   window.addEventListener("pointerup", function () {
@@ -1066,7 +1096,26 @@
       if (c.element && c.element.querySelector(".error-message, .help-critical, [aria-invalid='true'], .w-field--error")) { bad = c; return true; }
       return false;
     });
-    if (bad) { openEditor(bad.id); return; }
+    if (bad) {
+      var meta = SETTINGS[bad.type], ERR = ".error-message, .help-critical, [aria-invalid='true'], .w-field--error";
+      var inContent = false, inSettings = false;
+      bad.element.querySelectorAll(ERR).forEach(function (el) {
+        var f = el.closest("[data-contentpath]"), setting = false;
+        for (; f && bad.element.contains(f); f = f.parentElement && f.parentElement.closest("[data-contentpath]")) {
+          if (meta && meta.names && meta.names.indexOf(f.getAttribute("data-contentpath")) !== -1) setting = true;
+        }
+        if (setting) inSettings = true; else inContent = true;
+      });
+      openEditor(bad.id, inSettings && !inContent ? "settings" : "content");
+      // …scrolled to the first problem.
+      var scroller = editTab.querySelector(".pb-edit-scroll"), first = null;
+      [bad.element, settingsBox].forEach(function (box) {
+        box.querySelectorAll(".error-message, .help-critical").forEach(function (el) { if (!first && el.offsetParent) first = el; });
+      });
+      var field = first && (first.closest("[data-contentpath]") || first);
+      if (field) scroller.scrollTop += field.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 16;
+      return;
+    }
     var page = root.querySelector("#pb-tab-page");
     if (page && page.querySelector(".error-message, [aria-invalid='true'], .w-field--error")) { showTab("page"); return; }
     var top = root.querySelector(".pb-edit-body .error-message, .pb-edit-body .help-critical");
@@ -1085,7 +1134,7 @@
     // Not connected: show Wagtail's own StreamField editor in the sidebar instead.
     root.classList.add("pb-native");
     root.querySelector(".pb-alert").hidden = false;
-    showTab("edit");
+    modal.hidden = false;
     editTitle.textContent = "Sections";
     if (window.console) console.error("prblm-builder: couldn't find the StreamField " + FIELD + " — the builder can't edit it on this Wagtail version.");
   }

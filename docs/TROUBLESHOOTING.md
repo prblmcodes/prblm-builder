@@ -35,6 +35,7 @@ can't be previewed are listed at the bottom with the reason — and check the
 | A sidebar card says "Needs your content before publishing" | Its demo content can't pass the block's validation (the tooltip names the field). Add it and fill that field in, or give the block a `preview_value` / create the missing snippet. |
 | A section from an old version no longer shows "Not edited yet" | Expected since 1.0 for sections filled in before 0.7: they count as edited. Fill them in or leave them — nothing else changes. |
 | Paste is greyed out in the right-click menu | Copy a section first — copy & paste work within the same page. |
+| My changes are still there after a refresh, though I didn't save | Wagtail 8.1+ auto-saves a draft a moment after each change. To keep changes only on Save draft / Publish (and be asked before a refresh loses them), set `WAGTAIL_AUTOSAVE_INTERVAL = 0` — a Wagtail setting, for the whole admin. See [Using the builder](GUIDE.md#arrange-sections). |
 | Undo puts back more (or less) text than I expected | Undo goes back one field at a time: a pause of about a second, or moving to another field, ends a step. |
 | Wagtail's preview doesn't seem to show a new section | It was added where you dropped it — scroll the preview. On a long page it's often below the visible part. |
 
@@ -46,8 +47,8 @@ can't be previewed are listed at the bottom with the reason — and check the
 | A non-section block (link, button) shows up | It's a top-level option of a page `body` field → hide it with `builder = False` or `PRBLM_BUILDER_EXCLUDE_BLOCKS`. |
 | `PRBLM_BUILDER_EXCLUDE_BLOCKS` has no effect | You used a bare class name (`"LinkBlock"`) — use the StreamField name (`"link"`) or the full path (`"core.blocks.LinkBlock"`). See [Hiding a block](GUIDE.md#hiding-a-block). |
 | My blocks are all listed under "Other" | Give them a `group` (`class Meta: group = "Heroes"`) — see [Groups](GUIDE.md#groups). |
-| No "Section settings" when editing my block's sections | List the fields in the block's `Meta.builder_settings`. |
-| `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True` changes nothing | Hard-refresh the admin (Ctrl+Shift+R). Two columns apply to StructBlock forms; a plain text/rich-text block has a single field. |
+| No **Settings** tab in my block's section dialog | List the fields in the block's `Meta.builder_settings`. |
+| `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True` changes nothing | Hard-refresh the admin (Ctrl+Shift+R). Two columns apply to StructBlock forms; a plain text/rich-text block has a single field. (In the builder's section dialog every block already has two columns; the setting is for the rest of the admin.) |
 
 ## Previews and the canvas
 

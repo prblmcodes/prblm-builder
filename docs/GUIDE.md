@@ -39,17 +39,25 @@ fit. There is no separate tab for the words and images: you edit a section right
   form, so a page saves exactly as it would without the plugin; Wagtail's auto-save (8.1+)
   and its "unsaved changes" warning see every change. A new page works the same way —
   there's nothing to save first.
+- **Changes kept only when you save?** Wagtail 8.1+ **auto-saves a draft** a moment after
+  each change, so what you typed is still there after a refresh. To keep changes only when
+  you click Save draft / Publish — and have a refresh or leaving the page ask first — turn
+  Wagtail's auto-save off in your settings: `WAGTAIL_AUTOSAVE_INTERVAL = 0`. That's a
+  Wagtail setting: it applies to the whole admin (snippets too), not only the builder.
 - **What next:** while saved sections still hold demo text, a bar above the page says so —
   "2 sections still have demo text" — with **Fill them in**, which opens the first one.
 
 ### Edit what a section says
 
 - Click **✎** in the section's toolbar, double-click the section, or right-click it →
-  **Edit…**. The sidebar shows that section's fields (Wagtail's own form for it, so
-  choosers, rich text and lists work as usual) and widens; drag the divider to make it
-  wider or narrower — your browser remembers both widths.
-- The canvas updates **as you type**. **Back** returns to the list of sections; there's
-  nothing to confirm or cancel (undo is there if you need it).
+  **Edit…**. A dialog opens over the page with that section's fields — Wagtail's own form
+  for it, so choosers, rich text and lists work as usual. Short fields sit two per row;
+  rich text, text areas, lists and groups take a full row (see
+  [Two-column forms](#two-column-forms)).
+- Changes apply **as you type** (the canvas behind the dialog follows). Close the dialog
+  with **Done**, **✕**, **Esc** or a click on the dimmed page — there's nothing to confirm
+  or cancel (undo is there if you need it). The canvas then scrolls to the section and
+  outlines it for a moment.
 - A new section starts with demo content (see [Demo content](#4-demo-content)). Until you
   change it, the canvas marks it **"Not edited yet"**, so placeholder text isn't published
   by accident. It's filled once, when you add it — sections already on a page are never
@@ -58,13 +66,13 @@ fit. There is no separate tab for the words and images: you edit a section right
   label"), so it's easy to spot. The Block library and sidebar thumbnails shorten long
   text; the canvas shows the full text, exactly as it will be saved.
 - If a save is refused (a required field is empty, a value isn't valid), the editor opens
-  the section with the problem — or the **Page** tab, if it's a page field.
+  the section with the problem, scrolled to it — or the **Page** tab, if it's a page field.
 
 ### Section settings
 
-Sections with settings (background, anchor ID…) show them under **Section settings**, below
-their other fields when you edit them; backgrounds are colour swatches. Developers choose
-which fields appear — see [Section settings](#5-section-settings).
+Sections with settings (background, anchor ID…) have two tabs in their dialog: **Content**
+and **Settings**; backgrounds are colour swatches. Developers choose which fields are
+settings — see [Section settings](#5-section-settings).
 
 ### The sidebar
 
@@ -102,8 +110,14 @@ which fields appear — see [Section settings](#5-section-settings).
 
 ### Two-column forms
 
-The built-in blocks' forms (the section editor, Headers, Footers, Theme) show short fields
-two per row and long ones full width. For your own blocks too: `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True`.
+In the builder's section dialog, **every** block's fields are laid out in two columns, at
+every level (inside groups and list items too): short fields (text, link, number,
+dropdown, date, checkbox, choosers) two per row; rich text, text areas, lists, streams and
+nested groups full width; a short field without a partner full width too. Nothing to set.
+
+Elsewhere in the admin, the built-in blocks' forms (Headers, Footers, Theme, other
+StreamFields) use the same layout; for your own blocks there too:
+`PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True`.
 
 ## 2. Which blocks show up
 
@@ -297,9 +311,9 @@ fields empty).
 
 Some fields are about *how* a section looks rather than *what it says* — background,
 anchor ID, a "compact" switch. List them in the block's `Meta.builder_settings` and the
-section editor shows them together under **Section settings**, below the section's other
-fields (background choices of light / muted / dark / brand show as colour swatches). The
-built-in blocks already do this for their background and anchor ID.
+section dialog shows them on its own **Settings** tab, next to **Content** (background
+choices of light / muted / dark / brand show as colour swatches). The built-in blocks
+already do this for their background and anchor ID.
 
 ```python
 from prblm_builder.mixins import BuilderSettingsMixin   # optional, see below
@@ -312,7 +326,7 @@ class PromoBlock(BuilderSettingsMixin, blocks.StructBlock):
 
     class Meta:
         template = "blocks/promo.html"
-        builder_settings = ["background", "compact"]   # ← under "Section settings"
+        builder_settings = ["background", "compact"]   # ← on the dialog's Settings tab
 ```
 
 - They're ordinary fields of the block's form: they save with the page and Wagtail checks
@@ -797,8 +811,7 @@ Good to know:
   preview) is logged to the `prblm_builder` logger.
 - **Wagtail's own form.** The canvas drives Wagtail's StreamField editor (the same
   JavaScript as without the plugin): adding, moving, duplicating and deleting sections
-  happen there, and the section editor in the sidebar *is* that form, one section at a
-  time. Save/Publish save it as Wagtail always does. If the builder can't connect to it
+  happen there, and the section dialog *is* that form, one section at a time. Save/Publish save it as Wagtail always does. If the builder can't connect to it
   (an unknown future Wagtail), it says so and shows Wagtail's own StreamField editor.
 - **Remembers its own demo content.** Each section it fills is recorded (a small table)
   with a fingerprint of its content, field by field: until someone changes it, it shows

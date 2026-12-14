@@ -10,8 +10,8 @@ file is just the quick orientation.
 
 ## What it does
 Turns the Wagtail page editor's **Content** tab into a builder: drag the site's own
-StreamField blocks onto a canvas, and edit a section's fields in the sidebar while the
-canvas updates live. It discovers blocks by introspection and auto-attaches to every
+StreamField blocks onto a canvas, and edit a section's fields in a dialog over the page
+while the canvas updates live. It discovers blocks by introspection and auto-attaches to every
 block-based page model (from `apps.ready()`). Since 2.0 there is **one editor**: the canvas
 **drives Wagtail's own StreamField JavaScript** (insert / moveBlock / deleteBlock), the
 section editor *is* Wagtail's StreamField form shown one section at a time, and the page
@@ -31,10 +31,11 @@ neutral generated).
 - `prblm_builder/demo.py` — demo content, field by field (preview_value → real → default → generated, then `clean()`); `models.py` `SeededSection` records the plugin's own demo sections; `cleanup.py` removes a deleted page's records (pre_delete → on_commit) and backs `manage.py prblm_builder_cleanup`.
 - `prblm_builder/previews.py` — iframe frame (+ preview template, asset tags), trimming, "Not edited yet"; `sites.py` — per-site preview settings.
 - `prblm_builder/views.py` — `builder_context` (the panel's context + `pb-config` JSON) / `new_section` (Wagtail form state for a new or pasted section) / preview (GET demo, POST one section's current form fields) / demo; the old builder URLs redirect to the editor. Pages are saved only through Wagtail's edit form.
-- `prblm_builder/static/prblm_builder/builder.{js,css}` — the canvas, in the editor page itself (no outer iframe; CSS scoped to `.pb-root`): drives the StreamField, section previews via POST → `srcdoc`, section editor, undo/redo (layout snapshots + one step per field), overlap; `stream-hook.js` — finds the StreamField's JS object on every Wagtail (hooks telepath; `rootBlock` on 8.1); `frames.js` — measuring preview frames: margins, negative-margin overlaps, transparent headers (shared with the Block library); `fold.js` — foldable groups.
+- `prblm_builder/static/prblm_builder/builder.{js,css}` — the canvas, in the editor page itself (no outer iframe; CSS scoped to `.pb-root`): drives the StreamField, section previews via POST → `srcdoc`, the section dialog (Content / Settings tabs), undo/redo (layout snapshots + one step per field), overlap; `stream-hook.js` — finds the StreamField's JS object on every Wagtail (hooks telepath; `rootBlock` on 8.1); `frames.js` — measuring preview frames: margins, negative-margin overlaps, transparent headers (shared with the Block library); `fold.js` — foldable groups.
 - `prblm_builder/static/prblm_builder/form-columns.{js,css}` — two-column block forms
   (CSS does the layout; JS only marks unpaired fields; built-ins = `pbk-form` class, site
-  blocks via `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` + `form-columns-site.css`).
+  blocks via `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` + `form-columns-site.css`; every block in
+  the builder's section dialog via the `.pb-edit` rules).
 - `prblm_builder/chrome.py` — header/footer around the canvas (hooks → template setting → default).
 - `prblm_builder/mixins.py` — `BuilderSettingsMixin` (section settings → Wagtail's settings area).
 - `prblm_builder/settings.py` — one reader per `PRBLM_BUILDER_*` setting (all optional).
@@ -76,7 +77,8 @@ neutral generated).
   menus are built once (use `is_shown()` for setting-dependent items); list items get a
   fresh random `id` on every save, empty text becomes `""` and rich text gains
   `data-block-key` (compare content via `previews._canon`); block **defaults** are part of
-  the migration description; Wagtail 8.1 **auto-saves drafts** on form changes.
+  the migration description; Wagtail 8.1 **auto-saves drafts** on form changes (the plugin
+  leaves it alone by decision; sites turn it off with `WAGTAIL_AUTOSAVE_INTERVAL = 0`).
 - **Always work on the draft:** load pages for the builder with `views._editing_page`
   (latest revision), never the published row.
 - **Built-in block CSS:** every rule scoped to `.pbk…`; the shield at the top of

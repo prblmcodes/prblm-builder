@@ -8,11 +8,14 @@ needed — see [1.x → 2.0](docs/UPGRADING.md#notes-per-version).
 
 **Changed**
 - **Edit a section on the canvas:** ✎ in its toolbar, a double-click, or right-click →
-  **Edit…** opens its fields in the sidebar (Wagtail's own form for it, ~440px wide,
-  resizable, width remembered). The canvas updates **as you type**; **Back** returns to the
-  section list.
-- **Section settings** (`Meta.builder_settings`) are shown under "Section settings" in the
-  section editor (backgrounds as swatches) instead of a ⚙ popover.
+  **Edit…** opens its fields in a dialog over the dimmed page (Wagtail's own form for it).
+  Changes apply **as you type**. Close it with **Done**, **✕**, **Esc** or a click outside;
+  the canvas then scrolls to the section and outlines it for a moment.
+- **Two columns for every block** in that dialog, at every level: short fields two per
+  row; rich text, text areas, lists and groups full width; an unpaired field full width.
+  No setting needed (`PRBLM_BUILDER_SITE_BLOCK_COLUMNS` still covers the rest of the admin).
+- **Section settings** (`Meta.builder_settings`) are on a **Settings** tab in the dialog,
+  next to **Content** (backgrounds as swatches), instead of a ⚙ popover.
 - The page's other Content fields (title, intro, other StreamFields…) are in the sidebar's
   **Page** tab, for every page type.
 - **Undo / redo** also covers typing: one step per field (a pause of about a second or
@@ -20,7 +23,9 @@ needed — see [1.x → 2.0](docs/UPGRADING.md#notes-per-version).
 - The builder drives **Wagtail's own StreamField editor**, so Save draft / Publish save
   the page exactly as Wagtail does; auto-save and the unsaved-changes warning see every
   change. New pages are built directly, also on Wagtail 7.0 — no "Save draft now" first.
-- A refused save opens the section (or the Page tab) with the problem.
+  Wagtail 8.1's auto-save therefore saves builder changes as you make them; set
+  `WAGTAIL_AUTOSAVE_INTERVAL = 0` to keep them only on Save draft / Publish (see the guide).
+- A refused save opens the section (or the Page tab) with the problem, scrolled to it.
 - The builder renders in the editor page itself (no inner frame around it); each section's
   preview is rendered from its current, unsaved form values.
 - **Block library:** each card says where its example comes from — "Example from:

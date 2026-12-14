@@ -86,7 +86,7 @@ Pick what you need — each links to its part of the [Feature guide](https://git
 | Learn the builder (adding, moving, editing, copy & paste, the sidebar) | [Using the builder](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#1-using-the-builder) |
 | Group my blocks, or hide some from the builder | [Which blocks show up](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#2-which-blocks-show-up) |
 | Control the demo content new sections start with | [Demo content](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#4-demo-content) |
-| Group a section's background / anchor under "Section settings" | [Section settings](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#5-section-settings) |
+| Put a section's background / anchor on its own "Settings" tab | [Section settings](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#5-section-settings) |
 | Make previews match my site exactly (fonts, Alpine, several sites) | [Previews](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#6-previews-that-match-your-site), step by step: [PREVIEWS.md](https://github.com/prblmcodes/prblm-builder/blob/main/docs/PREVIEWS.md) |
 | Add ready-made sections, a Builder page, a Theme, Headers & Footers | [Built-in blocks](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#7-built-in-blocks-optional) |
 | See a full setup for an existing site | [A complete setup](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#8-a-complete-setup-for-an-existing-site) |

@@ -65,12 +65,17 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
 - **One editor instead of two tabs.** The builder is now the page editor's **Content** tab
   (the tab that held your StreamField, which becomes the first tab). There's no Layout tab
   any more, and nothing to keep in sync: a section's words and images are edited from the
-  canvas (✎, double-click or right-click → Edit…), in the sidebar, and the canvas updates
-  as you type. The page's other Content fields (its title, an intro…) are in the sidebar's
+  canvas (✎, double-click or right-click → Edit…), in a dialog over the page, and the
+  canvas updates as you type. The page's other Content fields (its title, an intro…) are in the sidebar's
   **Page** tab. Tell your editors; nothing else changes for them — Save draft / Publish work
   as before, now also on Wagtail 7.0 without saving first.
-- **Section settings** (`Meta.builder_settings`) are under "Section settings" in the
-  section editor instead of a ⚙ popover. Same fields, nothing to change in your blocks.
+- **Section settings** (`Meta.builder_settings`) are on a **Settings** tab in the section
+  dialog instead of a ⚙ popover. Same fields, nothing to change in your blocks.
+- **Two columns for every block** in the section dialog — your own blocks too, without
+  `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` (which still works for the rest of the admin).
+- **Wagtail 8.1 auto-save** now saves the builder's changes as you make them (in 1.x the
+  Layout tab's changes waited for your Save). To keep changes only on Save draft /
+  Publish, set `WAGTAIL_AUTOSAVE_INTERVAL = 0`.
 - **No code changes needed.** If you put `LayoutBuilderPanel()` in a "Layout" tab yourself
   (1.x style), 2.0 merges it into the tab with your StreamField, keeping any other panels
   that tab had. To place the builder yourself in 2.x, give it the panels it should hold —

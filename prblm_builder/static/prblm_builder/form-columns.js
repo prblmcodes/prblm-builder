@@ -10,7 +10,9 @@
   var script = document.currentScript;
   var SITE = script && script.getAttribute("data-site-blocks") === "1";
   var CONTAINERS = ".pbk-form, .pbk-form .struct-block, .pbk-form [data-block-settings], " +
-    ".w-panel.pbk-form > .w-panel__content" + (SITE ? ", .struct-block, [data-block-settings]" : "");
+    ".w-panel.pbk-form > .w-panel__content, " +
+    ".pb-edit .struct-block, .pb-edit [data-block-settings], .pb-edit .pb-edit-settings" +   // the builder's section dialog
+    (SITE ? ", .struct-block, [data-block-settings]" : "");
 
   function isField(el) {
     return el.hasAttribute("data-contentpath") || el.classList.contains("w-panel__wrapper");

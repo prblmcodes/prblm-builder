@@ -10,7 +10,7 @@ it lets the builder find the StreamField's JavaScript object on every supported 
   {{ builder_config|json_script:"pb-config" }}
   <div class="pb-alert" role="alert" hidden>
     <strong>The builder couldn't connect to this Wagtail version's section editor.</strong>
-    The page's sections are listed in the sidebar to edit them the normal way; check for a
+    The page's sections are shown below to edit them the normal way; check for a
     prblm-builder update.
   </div>
   <div class="pb-wrap">
@@ -83,21 +83,6 @@ it lets the builder find the StreamField's JavaScript object on every supported 
         {% endfor %}
       </div>
 
-      <div class="pb-tabpanel pb-edit" id="pb-tab-edit" role="region" aria-labelledby="pb-edit-title" hidden>
-        <div class="pb-edit-head">
-          <button type="button" class="pb-edit-back" data-pb-back aria-label="Back to the section list">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-            <span>Back</span>
-          </button>
-          <h2 class="pb-edit-title" id="pb-edit-title" data-pb-edit-title></h2>
-        </div>
-        <div class="pb-edit-body">
-          {% if stream_panel %}{% component stream_panel %}{% endif %}
-        </div>
-        <div class="pb-edit-settings" data-pb-settings hidden>
-          <h3 class="pb-edit-sub">Section settings</h3>
-        </div>
-      </div>
     </aside>
 
     <div class="pb-divider" title="Drag to resize"><span></span></div>
@@ -126,6 +111,32 @@ it lets the builder find the StreamField's JavaScript object on every supported 
       </div>
     </main>
     <button type="button" class="pb-expand"></button>
+  </div>
+  {% comment %}The section editor: Wagtail's StreamField form, one section at a time, in a dialog
+over the dimmed page. It stays inside the edit form, so its fields save with the page.{% endcomment %}
+  <div class="pb-modal" data-pb-modal hidden>
+    <div class="pb-modal-backdrop" data-pb-backdrop></div>
+    <div class="pb-edit" id="pb-edit" role="dialog" aria-modal="true" aria-labelledby="pb-edit-title">
+      <div class="pb-edit-head">
+        <h2 class="pb-edit-title" id="pb-edit-title" data-pb-edit-title></h2>
+        <button type="button" class="pb-edit-x" data-pb-close aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="pb-edit-tabs" role="group" aria-label="Section" data-pb-edit-tabs hidden>
+        <button type="button" data-edit-tab="content" aria-pressed="true">Content</button>
+        <button type="button" data-edit-tab="settings" aria-pressed="false">Settings</button>
+      </div>
+      <div class="pb-edit-scroll">
+        <div class="pb-edit-body">
+          {% if stream_panel %}{% component stream_panel %}{% endif %}
+        </div>
+        <div class="pb-edit-settings" data-pb-settings hidden></div>
+      </div>
+      <div class="pb-edit-foot">
+        <button type="button" class="pb-btn pb-btn-primary" data-pb-close>Done</button>
+      </div>
+    </div>
   </div>
   <div class="pb-toast" id="pb-toast" role="status" aria-live="polite"></div>
   <input type="hidden" name="_pb_seeded" value="{{ restore_seeded }}">

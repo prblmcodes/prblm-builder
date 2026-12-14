@@ -68,8 +68,10 @@ Pure introspection, no site-specific code.
   Defensive: a failure for a model is logged and that model just has no builder.
 - `LayoutBuilderPanel(PanelGroup)` puts the StreamField's `FieldPanel` first (adding one if
   the tab didn't have it). Its template renders the builder **in the editor page itself**
-  (no iframe since 2.0): the StreamField panel inside the sidebar's section editor
-  (`#pb-tab-edit`), the other panels in the sidebar's **Page** tab, and `pb-config` JSON
+  (no iframe since 2.0): the StreamField panel inside the section dialog (`#pb-edit`, a
+  fixed overlay — z-index 300: above Wagtail's header and action bar, below its choosers
+  at 490+; not `<dialog>.showModal()`, whose top layer would hide and make inert Wagtail's
+  own pop-ups), the other panels in the sidebar's **Page** tab, and `pb-config` JSON
   from `views.builder_context`.
 - `stream-hook.js` loads before the StreamField is built and wraps telepath's
   `wagtail.blocks.StreamBlock` `render` to keep each StreamBlock object by prefix
@@ -87,11 +89,15 @@ Pure introspection, no site-specific code.
   after a reload, `new_section?source_page&source` from the saved draft). Each change
   dispatches `change` on the form, so Wagtail's auto-save (8.1) and unsaved-changes warning
   see it. Save draft / Publish then save the StreamField exactly as Wagtail does.
-- The section editor shows Wagtail's StreamField form **one section at a time**: CSS hides
+- The section dialog shows Wagtail's StreamField form **one section at a time**: CSS hides
   the other top-level children, inserters and headers (`pb-top-child` / `pb-active`);
-  `Meta.builder_settings` field wrappers move to "Section settings" (background swatches)
-  while open and back on close. A refused save re-renders Wagtail's form with errors;
-  `builder.js` opens the first section (or the Page tab) holding one.
+  `Meta.builder_settings` field wrappers move to the dialog's **Settings** tab (background
+  swatches) while open and back on close. It closes with Done / ✕ / Esc (unless one of
+  Wagtail's pop-ups is open) / a click on the backdrop; the canvas then scrolls to the
+  section and flashes it (`pb-flash`). Fields are two per row for every block at every
+  level (`form-columns.css`, `.pb-edit` rules; the 720px one-column rule skips the
+  dialog). A refused save re-renders Wagtail's form with errors; `builder.js` opens the
+  first section holding one (on the tab with the error, scrolled to it), else the Page tab.
 - What only the builder knows rides along in two hidden inputs: `_pb_seeded`
   (`{id: {hash, fields}}`, new demo sections) and `_pb_copies` (`{new id: source id}`).
   `LayoutBuilderForm.save()` records them as `SeededSection`s — a copy only while its
@@ -521,7 +527,12 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   field_hashes`; a partly edited demo section lends only the fields someone changed), each
   library card says where its example comes from, and the tests were regrouped by
   feature. Found on the way: 1.x's device-width toggle had no visible buttons (dead code;
-  removed).
+  removed). After the owner tried it in the sandbox, the section editor moved from the
+  left sidebar into a **centred dialog** over the dimmed page (the owner didn't want it
+  in the sidebar the palette already uses), with Content / Settings tabs and two columns for every block. Also
+  decided then: the plugin leaves Wagtail 8.1's **auto-save** alone (it now saves builder
+  changes as they happen, which surprised the owner) and the docs tell sites to set
+  `WAGTAIL_AUTOSAVE_INTERVAL = 0` to save only on Save draft / Publish.
 
 ---
 
@@ -653,7 +664,7 @@ previews unstyled.
 | `PRBLM_BUILDER_BLOCK_ORDER` | `"usage"` | Sidebar + library order: most used first, or `"alpha"` (0.9) |
 
 Block-level options (not settings): `Meta.builder = False` (hide), `Meta.builder_settings =
-[...]` (⚙ panel, 0.5; "Section settings" in the section editor since 2.0), Wagtail's `preview_value` / `description` (0.5). Model attribute:
+[...]` (⚙ panel, 0.5; the section dialog's Settings tab since 2.0), Wagtail's `preview_value` / `description` (0.5). Model attribute:
 `builder_layout_panels` (hidden fields the Page tab writes into, 0.5; kept with the builder in 2.0).
 
 A block can also opt out itself: `class Meta: builder = False`.
