@@ -67,7 +67,14 @@ top-right strip, next to the preview / checks / comments toggles.{% endcomment %
     return true;
   }
   var n = 0;
-  (function go() { if (inject() || n++ > 25) return; setTimeout(go, 150); })();
+  (function go() {
+    if (inject()) return;
+    if (n++ > 25) {
+      if (window.console) console.warn("prblm-builder: Wagtail's [data-side-panel-toggle] wasn't found — no Block library link in the editor header (PRBLM_BUILDER_ADMIN_TWEAKS).");
+      return;
+    }
+    setTimeout(go, 150);
+  })();
 })();
 </script>
 {% endif %}
@@ -77,6 +84,15 @@ opened again (the builder updates these same inputs when it is).{% endcomment %}
 <input type="hidden" name="_pb_layout" value="{{ restore.layout }}">
 <input type="hidden" name="_pb_initial" value="{{ restore.initial }}">{% endif %}
 <div class="prblm-layout-panel" style="width:100%" data-field-name="{{ field_name }}">
+  {% comment %}Shown only if this Wagtail version renders the editor in a way the Layout tab
+  can't save through (no edit form around it): see the check script below.{% endcomment %}
+  <div class="prblm-cant-save" role="alert" hidden
+       style="margin:0 0 12px;padding:12px 16px;border-radius:8px;background:#fdecec;border:1px solid #e8a3a3;color:#7a1010;font-size:14px">
+    <strong>Layout changes can't be saved on this Wagtail version.</strong>
+    The Layout tab couldn't find the page's edit form, so Save draft / Publish wouldn't
+    include the arrangement. Arrange sections in the <strong>Content</strong> tab for now,
+    and check for a prblm-builder update.
+  </div>
   {% comment %}Shown after any layout change: new sections can only be edited in the
   Content tab once the page is saved (the Content tab is Wagtail's own editor).{% endcomment %}
   <div class="prblm-save-banner" role="status" {% if not restore %}hidden{% endif %}
@@ -103,6 +119,23 @@ opened again (the builder updates these same inputs when it is).{% endcomment %}
     </p>
   {% endif %}
 </div>
+<script>
+(function () {
+  /* Is the Layout tab inside Wagtail's edit form? The arrangement saves through hidden
+     fields on that form — if a Wagtail version renders it differently, say so instead of
+     silently losing layout changes. The cosmetic admin tweaks only warn in the console. */
+  var panel = document.querySelector(".prblm-layout-panel");
+  if (!panel) return;
+  var form = panel.closest("form") || document.querySelector("form[data-edit-form]");
+  if (!form || (form.getAttribute("method") || "get").toLowerCase() !== "post") {
+    panel.querySelector(".prblm-cant-save").hidden = false;
+    if (window.console) console.error("prblm-builder: no page edit form around the Layout tab — layout changes can't be saved.");
+  }
+  {% if admin_tweaks %}if (!panel.closest(".w-form-width") && window.console) {
+    console.warn("prblm-builder: Wagtail's .w-form-width wasn't found — the Layout tab keeps the normal editor width (PRBLM_BUILDER_ADMIN_TWEAKS).");
+  }{% endif %}
+})();
+</script>
 <script>
 (function () {
   var banner = document.querySelector(".prblm-save-banner");

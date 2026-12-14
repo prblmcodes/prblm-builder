@@ -10,7 +10,7 @@ from django.urls import reverse
 from wagtail.images import get_image_model
 from wagtail.models import Page
 
-from prblm_builder import previews, registry
+from prblm_builder import demo, previews, registry
 from prblm_builder.layout import reconcile
 from tests.testapp.models import StandardPage
 
@@ -159,14 +159,12 @@ class OptionsTests(TestCase):
     # --- placeholder images --------------------------------------------------------
     @override_settings(PRBLM_BUILDER_PLACEHOLDER_IMAGES=False)
     def test_no_placeholder_images_when_off(self):
-        previews._IMG_CACHE.clear()
-        self.assertIsNone(previews.placeholder_image())
+        self.assertIsNone(demo.placeholder_image())
         self.assertFalse(get_image_model().objects.filter(
-            title__startswith=previews.PLACEHOLDER_PREFIX).exists())
+            title__startswith=demo.PLACEHOLDER_PREFIX).exists())
 
     def test_placeholder_image_created_when_on(self):
-        previews._IMG_CACHE.clear()
-        self.assertIsNotNone(previews.placeholder_image())
+        self.assertIsNotNone(demo.placeholder_image())
 
     # --- admin tweaks ---------------------------------------------------------------
     def _edit_html(self):

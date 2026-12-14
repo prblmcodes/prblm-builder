@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.13", "3.14"]
+        python: ["3.12", "3.13", "3.14", "3.15"]
         wagtail: ["latest"]
         include:
           # The oldest supported Wagtail (LTS) and its Django.
@@ -27,7 +27,9 @@ jobs:
       - run: pip install -e .
       - if: matrix.wagtail != 'latest'
         run: pip install "wagtail~=${{ matrix.wagtail }}.0" "Django>=5.2,<5.3"
-      - run: python -W error::DeprecationWarning runtests.py
+      # Our deprecations fail the build; Wagtail's own os.path.commonprefix use (deprecated
+      # in Python 3.15) is Wagtail's to fix.
+      - run: python -W error::DeprecationWarning -W "ignore:os.path.commonprefix:DeprecationWarning" runtests.py
 
   build:
     runs-on: ubuntu-latest

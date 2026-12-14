@@ -22,10 +22,10 @@ def requirements(app_configs, **kwargs):
 
 @register()
 def page_parents(app_configs, **kwargs):
-    from django.conf import settings
     from wagtail.models import Page
     warnings = []
-    for label in getattr(settings, "PRBLM_BUILDER_PAGE_PARENTS", []) or []:
+    from prblm_builder import settings as cfg
+    for label in cfg.page_parents() or []:
         try:
             model = apps.get_model(label)
         except (LookupError, ValueError):

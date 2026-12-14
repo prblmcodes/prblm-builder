@@ -467,6 +467,18 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   make are marked (`_prblm_made_for` / `_prblm_base`) and a child builds its own. Silent
   `except Exception` in previews, hooks and `autoenable` now log to `prblm_builder`.
 
+- **1.0.0 — stable.** Small finishing work only; the big next step (one editor instead of
+  separate Layout and Content tabs) was deliberately left for 1.1 (opt-in) so 1.0 could
+  ship what three sites already run. Decided with the owner: drop 0.6's generator and
+  "Not edited yet" guesswork (all sites started on 0.7+); keep Wagtail 7.0+; a red bar only
+  when saving would fail (cosmetic tweaks: console); deprecations keep working until 2.0
+  (`settings.RENAMED_SETTINGS` + check W002); the compatibility promise lives in
+  UPGRADING.md. The canvas used to fall back to *any* form (`main form`, `form`) when it
+  couldn't find Wagtail's edit form — it now uses only the form around its own frame (or
+  `form[data-edit-form]`), so a changed Wagtail can't make it write into the wrong form.
+  Python 3.15 added; Wagtail emits a 3.15 `DeprecationWarning` (`os.path.commonprefix`)
+  that CI ignores by message.
+
 ---
 
 ## 4. Key decisions (and why)
@@ -621,9 +633,9 @@ A block can also opt out itself: `class Meta: builder = False`.
   test project or inside a host project via `manage.py test prblm_builder`) and
   `tests/test_options.py` (settings + Block-library rules; needs the edge-case blocks in
   `tests/testapp`, so it only runs in this repo). `python runtests.py` runs both.
-- "Not edited yet": exact for sections seeded by 0.7+ (recorded hash). For older ones it
-  compares with what 0.6 could have seeded, so it can miss one (shows as edited); it never
-  flags a section an editor actually changed.
+- "Not edited yet": exact for sections the plugin filled (recorded hash, 0.7+); a section
+  added in the Content tab counts as unedited while it equals the block's default or
+  `preview_value`. Since 1.0, sections 0.6 filled in count as edited.
 - The canvas can't reproduce everything a live page does: sections are separate frames,
   so CSS that relies on neighbouring sections (`section + section`) or scripts reading the
   next section, and page-level JS state, look different. Negative-margin overlaps and
@@ -672,7 +684,7 @@ tests/                        test project (repo only, not shipped)
                             v08: marker, attributes, site matching, release workflow)
   examples/, test_examples.py the code from docs/EXAMPLES.md
 runtests.py                   test runner (also `runtests.py makemigrations`)
-.github/workflows/test.yml    CI: Python 3.12–3.14 + Wagtail 7.0 + wheel build check
+.github/workflows/test.yml    CI: Python 3.12–3.15 + Wagtail 7.0 + wheel build check
 .github/workflows/release.yml on a v* tag: test, check version, attach wheel + sdist to the release
 README.md                     what it is + quick start; user docs in docs/ (0.9 split):
                               GUIDE (features), SETTINGS, TROUBLESHOOTING, UPGRADING, DEVELOPMENT
@@ -706,20 +718,19 @@ block's default content into one HTML file and screenshotting it with headless C
 
 1. ~~**Demo project + CI**~~ — done in v0.1.0 (`tests/`, `runtests.py`, GitHub Actions).
 2. ~~**LICENSE**~~ — MIT, v0.1.0.
-3. **Version-proof the admin-chrome features** — ~~setting to disable the DOM-injection
-   bits~~ (`PRBLM_BUILDER_ADMIN_TWEAKS`, 0.2). Still to do: feature-detect the internals
-   instead of relying on them silently failing.
-4. **HTTP-level test** for the ride-along save (hidden field → form `clean`), not just the
-   `reconcile` unit tests.
+3. ~~**Version-proof the admin-chrome features**~~ — `PRBLM_BUILDER_ADMIN_TWEAKS` (0.2);
+   1.0: a red bar when the edit form can't be found (saving would fail), console warnings
+   for the cosmetic tweaks.
+4. ~~**HTTP-level test** for the ride-along save~~ — done (`tests/test_save_flow.py`,
+   0.11's save-validation tests post the real edit form).
 5. **Optional default-content editor** — an admin UI to override each block's demo/default
    content (synthesis stays the fallback). Scoped again for 0.7 ("Use as demo content" on a
    real section) and deferred by choice.
 6. **Publish to PyPI** so other projects `pip install prblm-builder`. (0.8: the release
    workflow attaches the wheel to each GitHub release, which covers servers without
    GitHub access; PyPI would make the package public — the owner's call.)
-7. ~~**Install into another Wagtail project**~~ — done after 0.1.0; led to the 0.2 changes.
-   Still to verify there: whether the Layout tab shows a page's unpublished draft
-   sections (it reads the live row — see §7).
+7. ~~**Install into another Wagtail project**~~ — done after 0.1.0; led to the 0.2 changes
+   (and the draft-vs-live question was settled in 0.5: it works on the latest revision).
 8. ~~**Optional built-in blocks**~~ — done in 0.3 (21 blocks, Theme, Header & footer,
    Builder page). Possible next: more blocks (contact form needs storage + spam
    protection), a theme preview on the Theme page, dark-mode aware defaults.
@@ -727,6 +738,9 @@ block's default content into one HTML file and screenshotting it with headless C
    regions) so CSS / scripts that read neighbouring sections (`section + section`, a wave
    coloured by the next section) work too. Big rewrite; noted in 0.9, not planned.
 10. **Dark mode** for the builder UI and Block library (they use fixed light colours).
+12. **One editor (Content + Layout)** — click a section on the canvas to edit its fields in
+    a dialog, so a page is built and filled in one place. Planned for 1.1 as an opt-in
+    setting (two tabs stay the default in 1.x); the default could change in 2.0.
 11. **Wagtail 9** — the requirement is `wagtail>=7.0,<9`. Wagtail 9 wasn't released when
     0.11 was made (8.1.1 latest, Dec 2026); when it is, run CI on it, check the admin-class
     tweaks (§7) and the deprecations (`RemovedInWagtail90Warning`), then raise the cap.

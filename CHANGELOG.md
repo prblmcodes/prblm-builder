@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.0 — unreleased
+
+The first stable release: the Layout tab, demo content, previews, Block library and
+built-in blocks as of 0.11, with a promise of what stays working through 1.x.
+
+**Added**
+- **[Versions and compatibility](docs/UPGRADING.md#versions-and-compatibility)**: which
+  settings, hooks, classes, template tags and built-in block names 1.x keeps stable, and
+  how deprecations work — an old name keeps working until 2.0, with a warning from
+  `manage.py check` (`prblm_builder.W002` for renamed settings).
+- If the Layout tab can't find Wagtail's page edit form (a future Wagtail changing its
+  HTML), it shows a red bar — "Layout changes can't be saved on this Wagtail version" —
+  instead of losing layout changes silently. The canvas only ever writes into that form
+  (it used to fall back to any form on the page). The cosmetic admin tweaks (full-width
+  canvas, Block library link) warn in the browser console when Wagtail's classes are missing.
+- Python 3.15 (tested in CI; Wagtail's own `os.path.commonprefix` deprecation is ignored there).
+- Package marked *Production/Stable*.
+
+**Removed**
+- 0.6's demo-content generator, its gradient placeholder images and the guesswork that
+  recognised sections 0.6 had filled in. Such sections (from before 0.7) now simply count
+  as edited. Sections added in the Content tab still show "Not edited yet" while they hold
+  the block's default or `preview_value`.
+
 ## 0.11.0 — 2026-12-14
 
 From testing 0.10.0 on three sites (Wagtail 8.1; one on Django 6.1 / Python 3.15).

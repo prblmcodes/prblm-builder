@@ -29,7 +29,7 @@ def home():
 class Fresh(TestCase):
     def setUp(self):
         demo.reset_caches()
-        previews._LEGACY.clear()
+        previews._DEFAULTS.clear()
 
 
 # --------------------------------------------------------------------------- A1

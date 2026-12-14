@@ -1,5 +1,4 @@
 """Built-in blocks app models: the Theme, reusable Headers / Footers, the Builder page."""
-from django.conf import settings
 from django.core.validators import RegexValidator
 from django.db import models
 from wagtail.admin.forms import WagtailAdminModelForm
@@ -157,6 +156,12 @@ CHROME_CHOICES = [
 ]
 
 
+def _setting(name, default):
+    """A ``PRBLM_BUILDER_*`` setting through the core's reader (renamed names included)."""
+    from prblm_builder.settings import _get
+    return _get(name, default)
+
+
 class BuilderPage(Page):
     """A ready-made page type built from the 21 built-in blocks — no code needed.
 
@@ -168,7 +173,7 @@ class BuilderPage(Page):
 
     # Built-ins + PRBLM_BUILDER_PAGE_EXTRA_BLOCKS; migrations only ever see the built-ins.
     body = BuilderBodyField(
-        body_blocks(builder_blocks(), getattr(settings, "PRBLM_BUILDER_PAGE_EXTRA_BLOCKS", None)),
+        body_blocks(builder_blocks(), _setting("PRBLM_BUILDER_PAGE_EXTRA_BLOCKS", None)),
         blank=True, migration_blocks=builder_blocks())
     header_choice = models.CharField(
         "Header", max_length=10, choices=CHROME_CHOICES, default="default",

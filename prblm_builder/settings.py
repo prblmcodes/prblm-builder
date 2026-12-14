@@ -25,8 +25,18 @@ from django.conf import settings
 DEFAULT_FIELD_NAMES = ("body",)
 
 
+# Settings renamed in 1.x: {old name: (new name, version)}. The old name keeps working
+# until 2.0; ``checks.py`` warns about it (see docs/UPGRADING.md, "Deprecations").
+RENAMED_SETTINGS = {}
+
+
 def _get(name, default):
-    return getattr(settings, name, default)
+    if hasattr(settings, name):
+        return getattr(settings, name)
+    for old, (new, _version) in RENAMED_SETTINGS.items():
+        if new == name and hasattr(settings, old):
+            return getattr(settings, old)
+    return default
 
 
 def preview_css():

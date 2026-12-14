@@ -22,11 +22,15 @@
                           // from a block added in the normal editor (see layout.py)
   var dirtied = false;    // only flag the page 'unsaved' after a real user change
 
+  // The page's edit form: the one around this frame (the Layout tab is one of its
+  // panels), else Wagtail's marked edit form. Never just any form on the page — writing the
+  // arrangement into the wrong one would lose it silently (the Layout tab warns instead).
   function parentForm() {
     try {
-      var d = window.parent.document;
-      return d.querySelector("form[data-edit-form]") || d.querySelector("[data-edit-form]") ||
-             d.querySelector("#page-edit-form") || d.querySelector("main form") || d.querySelector("form");
+      var host = window.frameElement;
+      var own = host && host.closest && host.closest("form");
+      if (own) return own;
+      return window.parent.document.querySelector("form[data-edit-form]");
     } catch (e) { return null; }
   }
   function setHidden(form, name, val) {

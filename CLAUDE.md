@@ -55,6 +55,9 @@ field (preview_value → real site content of the same block → default → neu
   version (switchable via `PRBLM_BUILDER_ADMIN_TWEAKS`).
 - **Adding a setting:** reader in `settings.py`, row in `docs/SETTINGS.md` (and the feature's part of `docs/GUIDE.md`) + history
   doc §6, CHANGELOG entry, a test in `tests/test_options.py`.
+- **1.x compatibility promise** (`docs/UPGRADING.md`, "Versions and compatibility"): never
+  remove or rename a setting, hook, public class or template tag in 1.x. A renamed setting
+  goes in `settings.RENAMED_SETTINGS` (old name keeps working, check W002 warns) until 2.0.
 - **Built-in blocks are a promise:** block names, field names and class *module paths*
   (`prblm_builder.blocks.sections.*`) end up in sites' data and migrations — never rename
   or move; only add. Changing a block definition needs
@@ -81,7 +84,7 @@ field (preview_value → real site content of the same block → default → neu
 ## Running / testing
 `python runtests.py` runs `prblm_builder/tests/` against the bundled test project in
 `tests/` (settings + `tests.testapp.StandardPage` with a `body` StreamField). CI
-(`.github/workflows/test.yml`) runs it on Python 3.12–3.14 and checks the wheel builds.
+(`.github/workflows/test.yml`) runs it on Python 3.12–3.15 and checks the wheel builds.
 Supported: **Wagtail 7.0+ (<9), Django from Wagtail (5.2+), Python 3.12+**. CI runs the
 latest Wagtail and Wagtail 7.0. Version-dependent imports go in `prblm_builder/compat.py`.
 

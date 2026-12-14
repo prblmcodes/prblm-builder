@@ -1,6 +1,6 @@
 # Upgrading
 
-1. Change the version you install (e.g. `@v0.9.1` → `@v0.10.0` in `requirements.txt`, or
+1. Change the version you install (e.g. `@v0.11.0` → `@v1.0.0` in `requirements.txt`, or
    download the new release wheel) and install it.
 2. Run `python manage.py migrate` (and `collectstatic` in production).
 3. Restart the server. The plugin's CSS/JS are version-stamped, so browsers load the new
@@ -10,7 +10,62 @@ If pip says the version is *already installed* (you installed the same version f
 wheel or a branch before), add `--force-reinstall --no-deps` — `--no-deps` keeps pip from
 reinstalling Wagtail and Django too.
 
-What changed in each version: [CHANGELOG.md](../CHANGELOG.md). Notes per version:
+## Versions and compatibility
+
+From **1.0** the version number says what an upgrade can do (semantic versioning):
+
+- **1.x.y** (patch) — fixes only.
+- **1.x** (minor) — new features, always optional or backwards-compatible. Upgrading
+  within 1.x never needs changes in your code, settings or templates.
+- **2.0** (major) — the only place anything below is removed or changed incompatibly.
+
+**Kept stable through all of 1.x:**
+
+- **Settings** — every `PRBLM_BUILDER_*` setting in [SETTINGS.md](SETTINGS.md), with its
+  meaning and default.
+- **Hooks** — `prblm_builder_chrome`, `prblm_builder_chrome_for_page`,
+  `prblm_builder_page_options`, `prblm_builder_swatch_colors`,
+  `register_prblm_builder_menu_item`, with their arguments.
+- **Python API** — `prblm_builder.panels.LayoutBuilderPanel`,
+  `prblm_builder.forms.LayoutBuilderForm`, `prblm_builder.mixins.BuilderSettingsMixin`,
+  `prblm_builder.blocks.builder_blocks()`; block options `Meta.builder = False`,
+  `Meta.builder_settings`, `builder_layout_panels` on page models; the
+  `manage.py prblm_builder_cleanup` command.
+- **Templates and previews** — the template tags (`{% prblm_static %}`, `{% prblm_assets %}`,
+  `{% prblm_header %}` / `{% prblm_footer %}`, `{% pbk_icon %}`, `{% pbk_image %}`), the
+  `prblm_preview` template variable, `request.is_prblm_preview`, and the `prblm-canvas`
+  class on preview `<html>`.
+- **Built-in blocks** — block names, field names and class paths
+  (`prblm_builder.blocks.sections.*`): they're in your pages' data and migrations, so they
+  are only ever added to, never renamed or removed (also not in 2.0 without a migration
+  path). Their look may be refined in a minor version.
+- **Supported versions** — Wagtail 7.0 up to (not including) 9, and Python 3.12+, for all
+  of 1.x. Support for a new Wagtail major is added in a minor release.
+
+**Not covered** (may change in any release): anything whose name starts with `_`, the
+modules' other functions, the builder's HTML, CSS and JavaScript, the admin URLs under
+`/admin/page-builder/`, and how demo content is chosen in detail.
+
+**Deprecations.** If something above has to be renamed or replaced in 1.x, the old name
+keeps working until 2.0 and Django's system checks (`manage.py check`, also on start-up)
+warn about it with the replacement — so you can move over at your own pace. Each one is
+listed in the CHANGELOG and below.
+
+## Notes per version
+
+What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
+
+**0.11 → 1.0**
+- No migrations, no setting changes — install and restart.
+- 1.0 marks the plugin stable: see [Versions and compatibility](#versions-and-compatibility)
+  for what 1.x keeps working.
+- Sections filled in by 0.6 or older (before demo-content records existed, 0.7) now count
+  as edited: they no longer show "Not edited yet". Sections added in the Content tab that
+  still hold the block's default or `preview_value` are still marked.
+- If the editor can't find Wagtail's page edit form (a future Wagtail changing its HTML),
+  the Layout tab shows a red bar instead of losing layout changes silently.
+- Python 3.15 is supported.
+
 
 **0.10 → 0.11**
 - No migrations, no setting changes — install and restart.

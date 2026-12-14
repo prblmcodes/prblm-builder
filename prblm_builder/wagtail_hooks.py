@@ -67,7 +67,7 @@ def register_block_library_menu_item():
 @hooks.register("insert_global_admin_css")
 def form_columns_css():
     from django.templatetags.static import static
-    from django.utils.html import format_html, format_html_join
+    from django.utils.html import format_html_join
 
     from . import settings as cfg
     from .assets import version

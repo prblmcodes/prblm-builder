@@ -57,9 +57,10 @@ tests/                          test project for this repo (not shipped)
   test_v091.py                  demo-content records removed with their page; cleanup command
   test_v010.py                  publish question, tab after save, Content cover, padding, fill hint
   test_v011.py                  demo content fixes, save validation, palette note, inherited editors
+  test_v100.py                  1.0: package metadata, "can't save" bar, renamed settings, old generator gone
   examples/, test_examples.py   the code from docs/EXAMPLES.md, checked
 runtests.py                     runs all tests against tests/
-.github/workflows/test.yml      CI: tests on Python 3.12–3.14 (latest Wagtail) and Wagtail 7.0 + wheel check
+.github/workflows/test.yml      CI: tests on Python 3.12–3.15 (latest Wagtail) and Wagtail 7.0 + wheel check
 .github/workflows/release.yml   on a v* tag: test, build, attach wheel + sdist to the release
 README.md                       what it is, quick start, where to read next
 docs/GUIDE.md                   feature guide: every feature, one at a time

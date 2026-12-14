@@ -979,7 +979,7 @@ def _index():
         from wagtail.fields import StreamField
         from wagtail.models import Page
 
-        from .previews import legacy_unedited
+        from .previews import matches_default
         from .registry import block_key
         seeded = seeded_hashes()
         cands, usage = {}, {}
@@ -1010,7 +1010,7 @@ def _index():
                         if sid in seeded:
                             if content_hash(child.block, prep) == seeded[sid]:
                                 continue                      # the plugin's own, never edited
-                        elif legacy_unedited(child.block, child.block_type, prep):
+                        elif matches_default(child.block, child.block_type, prep):
                             continue
                         score = _score(child.block, prep)
                         cands.setdefault(key, []).append((score, child.value, page))

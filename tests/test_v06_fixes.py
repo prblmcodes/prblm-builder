@@ -97,7 +97,7 @@ class MatchByClassTests(TestCase):
                 "title": "Real card title", "text": "", "link": {"label": "Go", "link_type": "url",
                                                                  "url": "https://example.com"}}}])))
         __import__("prblm_builder.demo").demo.reset_caches()
-        value, page = previews.real_instance_for("site_card", self.builder_block("site_card"))
+        value, page = __import__("prblm_builder.demo").demo.real_instance("site_card", self.builder_block("site_card"))
         self.assertEqual(value["title"], "Real card title")
         self.assertEqual(page.title, "L")
 
@@ -143,18 +143,17 @@ class ValidDemoValueTests(TestCase):
         self.assertFalse(value["button"]["custom_url" if kind == "page" else "page"])
         self.assertTrue(value["heading"])                 # the rest of the demo stays
 
-    def test_unknown_validated_field_is_emptied(self):
+    def test_unknown_validated_field_still_validates(self):
         b = self.block()
-        value = previews.synth_demo(b, "hero_test")
-        b.clean(value)
-        self.assertFalse(value["button"]["destination"])
+        value = previews.demo_value(b, "hero_test")
+        b.clean(value)                                    # raises if invalid
 
     def test_snippet_chooser_gets_a_snippet(self):
         from wagtail.snippets.blocks import SnippetChooserBlock
         from prblm_builder.blocks.models import SiteHeader
         SiteHeader.objects.create(name="Main")
         b = SnippetChooserBlock("prblm_builder_blocks.SiteHeader")
-        self.assertEqual(previews.synth_value(b, "header").name, "Main")
+        self.assertEqual(previews.demo_value(b, "header").name, "Main")
 
 
 class ChromeHeightWiringTests(TestCase):
