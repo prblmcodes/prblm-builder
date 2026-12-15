@@ -144,6 +144,14 @@ html.pb-resizing *{user-select:none !important}
 
 /* ---------- the "Page" tab: the page's own fields ---------- */
 .pb-pagetab > .w-panel{margin-bottom:18px}
+/* Wagtail draws a panel's fold arrow (and # link) in a gutter left of the panel, which the
+   narrow sidebar cuts off: here the arrow sits at the start of the heading row instead.
+   Clicking it or the heading folds / unfolds the panel. */
+.pb-pagetab .w-panel__header{margin-inline-start:0 !important;transform:none !important;gap:6px}
+.pb-pagetab .w-panel__anchor{display:none !important}
+.pb-pagetab .w-panel__heading{margin-inline-start:0;font-size:1rem;white-space:normal}
+/* Wagtail's comment button sits 2rem right of a field: on pages with comments, room for it. */
+.pb-pagetab:has(.w-field__comment-button){padding-inline-end:32px}
 /* Wagtail draws the title as a big headline above the editor; in the Page tab it's a
    field like the others. */
 .pb-pagetab .w-panel.title .w-field__input input,.pb-pagetab .w-panel.title .w-field__input textarea{

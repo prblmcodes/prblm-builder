@@ -279,9 +279,20 @@ def _chrome_info(kind, page=None, request=None, model=None, src=None):
     src = src or chrome.source(kind, request, page, model)
     dev = ""
     if src[0] == "page" and src[1]:
-        text = (f"This page type has its own {noun}: it's built into the page, not shared "
-                f"with the rest of the site. Change it in this page's content (or ask your "
-                f"developer) — editing the site's {noun} won't change it.")
+        # The hook's code decides; it may or may not be the site's shared one (a hook
+        # says so with chrome.Shared), so the note doesn't claim either.
+        text = (f"This page type sets its {noun} in code, so it isn't edited here. Ask "
+                f"your developer where to change it.")
+        dev = (f"For developers: a prblm_builder_chrome_for_page hook gives it. If it's "
+               f"the site's shared {noun}, return prblm_builder.chrome.Shared(html, "
+               f"template=…) and this note says so.")
+    elif src[0] == "shared":
+        from .sites import site_for
+        site = site_for(page, request)
+        where = f"other pages of “{site.site_name or site.hostname}”" if site else "other pages"
+        text = (f"Your site's shared {noun}, the same as on {where}. Changing it changes "
+                f"those pages too, so it isn't edited here.")
+        dev = f"For developers: the template {src[1]}." if src[1] else ""
     elif src[0] == "page":
         text = (f"This page type has no separate {noun}. If it needs one, build it from "
                 f"sections on the page.")

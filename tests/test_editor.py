@@ -393,3 +393,10 @@ class BuilderLookTests(TestCase):
         self.assertIn(".pb-root.pb-native .pb-grip{display:none}", css)
         tpl = (Path(prblm_builder.__file__).parent / "templates" / "prblm_builder" / "layout_panel.html").read_text()
         self.assertIn("data-pb-reset hidden", tpl)
+
+    def test_page_tab_fold_arrows_and_comment_buttons_fit(self):
+        # Wagtail's fold arrow sits in a gutter left of the panel, which the sidebar cuts
+        # off; the comment button sits right of the field (2.0.1 fix).
+        css = self.css()
+        self.assertIn(".pb-pagetab .w-panel__header{margin-inline-start:0 !important;transform:none !important", css)
+        self.assertIn(".pb-pagetab:has(.w-field__comment-button){padding-inline-end:32px}", css)

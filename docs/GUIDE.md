@@ -528,6 +528,18 @@ def landing_page_header(kind, request, page, model):
     return ""                                         # no footer on landing pages
 ```
 
+The builder's **Page** tab tells editors that this page type sets its header in code. If
+what your hook returns is the site's **shared** header/footer (the same template other
+pages use), say so, and the note tells editors it's the site's shared header, naming the
+template for developers:
+
+```python
+from prblm_builder.chrome import Shared
+
+    return Shared(render_to_string("includes/header.html", {"page": page}, request=request),
+                  template="includes/header.html")
+```
+
 ## 7. Built-in blocks (optional)
 
 A separate app inside the package adds 21 ready-made sections. Everything they need —

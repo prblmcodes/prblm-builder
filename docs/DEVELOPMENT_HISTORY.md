@@ -544,6 +544,14 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   reload. Gotcha: the builder is `inert` while the dialog is open, and inert elements are
   skipped by `elementsFromPoint` — the wheel-over-backdrop scrolling matches the canvas /
   sidebar by their rectangles instead.
+- **2.0.1 — first site upgrade.** A site's report found: the image-field layout's
+  `.chosen{display:flex}` beat Wagtail's `.chooser.blank .chosen{display:none}` (same
+  specificity, loaded later) — scope such rules to `:not(.blank)`; the scrollbar fix
+  (`.pb-palette{overflow-x:hidden}`) cut off Wagtail's panel fold arrows, which sit in a
+  gutter left of the panel — the Page tab now puts them inside the heading row; the
+  chrome note for a `chrome_for_page` hook claimed "not shared" when the hook rendered the
+  shared template — the hook can now return `chrome.Shared(html, template=…)`. Lesson:
+  test the Page tab with a `collapsed` panel and empty choosers, not only filled ones.
 
 ---
 

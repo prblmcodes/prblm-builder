@@ -4,19 +4,39 @@ Resolution order for a page (``kind`` is "header" or "footer"):
 
 1. ``prblm_builder_chrome_for_page`` hooks — an app that owns the page type decides
    outright (return a string, ``""`` meaning "none"); return ``None`` for "not mine".
-   The optional blocks app uses this for its Builder page.
+   Wrap the HTML in ``Shared(html, template=...)`` when it's the site's shared
+   header/footer (the Page tab then says so). The optional blocks app uses this hook for
+   its Builder page.
 2. The site's own template: ``PRBLM_BUILDER_HEADER_TEMPLATE`` / ``_FOOTER_TEMPLATE``.
 3. ``prblm_builder_chrome`` hooks — a fallback (the blocks app's site-default header/footer).
 """
 import logging
 
 from django.template.loader import render_to_string
+from django.utils.safestring import SafeString
 from wagtail import hooks
 
 logger = logging.getLogger("prblm_builder")
 
 
 PAGE_HOOK = "prblm_builder_chrome_for_page"
+
+
+class Shared(SafeString):
+    """What a ``prblm_builder_chrome_for_page`` hook returns when the header/footer it
+    gives is the site's shared one (the same on other pages), not built into the page::
+
+        return Shared(render_to_string("includes/header.html", {...}, request=request),
+                      template="includes/header.html")
+
+    The canvas shows the HTML as usual; the builder's Page tab tells editors it's the
+    site's shared header/footer (naming ``template`` for developers) instead of the
+    neutral note a plain string gets. Like any hook result, the HTML is trusted."""
+
+    def __new__(cls, html="", template=""):
+        obj = super().__new__(cls, str(html or ""))
+        obj.template = template or ""
+        return obj
 DEFAULT_HOOK = "prblm_builder_chrome"
 
 
@@ -72,6 +92,7 @@ def source(kind, request, page=None, model=None):
     """Where the canvas's header/footer for ``page`` comes from, in the same order as
     ``html()``: ``("page", shows)`` — the page type's own code (a
     ``prblm_builder_chrome_for_page`` hook; ``shows`` False when it returns nothing);
+    ``("shared", template)`` — such a hook returned ``Shared(...)``: the site's shared one;
     ``("template", name)`` — the site's own template; ``("default", None)`` — a fallback
     hook (the built-in blocks' site-default header/footer); ``("none", None)``."""
     for fn in hooks.get_hooks(PAGE_HOOK):
@@ -81,6 +102,8 @@ def source(kind, request, page=None, model=None):
             logger.warning("prblm-builder: a %s hook failed", PAGE_HOOK, exc_info=True)
             result = None
         if result is not None:
+            if isinstance(result, Shared) and not _blank(result):
+                return "shared", result.template
             return "page", not _blank(result)
     tmpl = template_name(kind, page, request)
     if tmpl:

@@ -194,6 +194,10 @@ def landing_chrome(kind, request, page, model):
     return render_to_string(template, {"page": page}, request=request)
 ```
 
+If the hook returns the site's **shared** header/footer, wrap it in
+`prblm_builder.chrome.Shared(html, template="includes/header.html")`: the builder's Page
+tab then tells editors it's the site's shared header instead of "set in code".
+
 ## 8. Good to know
 
 - Links and forms inside previews don't do anything when clicked (the canvas is a picture,

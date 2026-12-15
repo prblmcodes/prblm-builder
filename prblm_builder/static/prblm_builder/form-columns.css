@@ -102,7 +102,8 @@
    only unusually tall images are narrower), and the title stays on one line, cut with …
    (the full title shows on hover: form-columns.js) — so a big image or a long filename
    never stretches the field or pushes its "…" menu outside the box. */
-.pb-edit .chooser .chosen, .pbk-form .chooser .chosen{display:flex;align-items:center;gap:12px;min-width:0}
+/* Only once something is chosen: Wagtail hides this row in an empty chooser (.blank). */
+.pb-edit .chooser:not(.blank) .chosen, .pbk-form .chooser:not(.blank) .chosen{display:flex;align-items:center;gap:12px;min-width:0}
 .pb-edit .chooser .chooser__image, .pbk-form .chooser .chooser__image{flex:none;width:100px;height:auto;
   max-width:100px;max-height:150px;object-fit:contain}
 .pb-edit .chooser .chooser__title, .pbk-form .chooser .chooser__title{flex:1 1 auto;min-width:0;

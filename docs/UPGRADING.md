@@ -26,7 +26,8 @@ From **1.0** the version number says what an upgrade can do (semantic versioning
 
 - **Settings** — every `PRBLM_BUILDER_*` setting in [SETTINGS.md](SETTINGS.md), with its
   meaning and default.
-- **Hooks** — `prblm_builder_chrome`, `prblm_builder_chrome_for_page`,
+- **Hooks** — `prblm_builder_chrome`, `prblm_builder_chrome_for_page` (and its
+  `prblm_builder.chrome.Shared` return value, since 2.0.1),
   `prblm_builder_page_options`, `prblm_builder_swatch_colors`,
   `register_prblm_builder_menu_item`, with their arguments.
 - **Python API** — `prblm_builder.panels.LayoutBuilderPanel`,
@@ -57,6 +58,10 @@ listed in the CHANGELOG and below.
 ## Notes per version
 
 What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
+
+**2.0.0 → 2.0.1** — nothing to do. Optional: if a `prblm_builder_chrome_for_page` hook
+of yours returns the site's shared header/footer, wrap it in
+`prblm_builder.chrome.Shared(html, template=…)` so the Page tab says so.
 
 **1.x → 2.0**
 

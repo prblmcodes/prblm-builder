@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.1 — 2026-12-15
+
+Fixes from the first site upgraded to 2.0.
+
+**Fixed**
+- Empty choosers (page, document, video…) in the section dialog and built-in blocks' forms
+  showed the chosen-item row stacked over the **Choose…** button (2.0.0's image-field
+  layout overrode Wagtail hiding it). They show only the button again.
+- Folded panels in the builder's **Page** tab couldn't be opened: Wagtail draws the fold
+  arrow left of the panel, where the sidebar cut it off. The arrow now sits at the start of
+  the panel's heading; clicking it or the heading folds and unfolds.
+- Page tab fields stuck out past the sidebar on pages with comments (Wagtail's comment
+  button sits right of each field): the tab leaves room for it.
+- The bundled test `test_preview_demo_and_unsaved_section` skips on sites whose
+  `rich_text` block isn't a plain `RichTextBlock` instead of failing.
+
+**Changed**
+- The Page tab's note for a header/footer that a `prblm_builder_chrome_for_page` hook
+  gives no longer claims it's "built into the page, not shared": it says the page type sets
+  it in code. A hook returning the site's **shared** header/footer can now say so — return
+  `prblm_builder.chrome.Shared(html, template="includes/header.html")` and the note calls it
+  the site's shared header, naming the template for developers.
+
 ## 2.0.0 — 2026-12-15
 
 **One editor.** The Layout and Content tabs are merged: the page editor's **Content** tab

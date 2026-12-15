@@ -313,8 +313,26 @@ class ChromeSourceTests(TestCase):
             self.assertEqual(chrome.source("header", None, self.page), ("page", True))
             self.assertEqual(chrome.source("footer", None, self.page), ("page", False))
             info = self.header_info()
-            self.assertIn("its own header", info["info"])
+            # It can't know whether the hook's header is shared: no claim either way.
+            self.assertIn("sets its header in code", info["info"])
+            self.assertNotIn("not shared", info["info"])
             self.assertNotIn("testapp/header.html", info["info"] + info["hint"])
+
+    def test_page_type_hook_can_say_its_header_is_shared(self):
+        from wagtail import hooks
+        from prblm_builder import chrome
+
+        def shared(kind, request, page, model):
+            if kind == "header":
+                return chrome.Shared("<header>Site header</header>", template="includes/header.html")
+            return chrome.Shared("")                   # nothing: same as ""
+        with hooks.register_temporarily("prblm_builder_chrome_for_page", shared):
+            self.assertEqual(chrome.source("header", None, self.page), ("shared", "includes/header.html"))
+            self.assertEqual(chrome.source("footer", None, self.page), ("page", False))
+            self.assertEqual(str(chrome.html("header", None, self.page)), "<header>Site header</header>")
+            info = self.header_info()
+            self.assertIn("shared header", info["info"])
+            self.assertIn("includes/header.html", info["hint"])
 
 
 @override_settings(STORAGES=STORAGES)

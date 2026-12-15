@@ -95,3 +95,10 @@ class ChooserLayoutTests(TestCase):
 
     def test_full_title_on_hover(self):
         self.assertIn('closest(".pb-edit .chooser__title, .pbk-form .chooser__title")', self.read("form-columns.js"))
+
+    def test_empty_choosers_keep_wagtails_hidden_row(self):
+        # Wagtail hides an empty chooser's chosen-item row (.chooser.blank .chosen); a
+        # rule for .chosen without :not(.blank) would win over it (2.0.1 fix).
+        css = self.read("form-columns.css")
+        self.assertIn(".pb-edit .chooser:not(.blank) .chosen, .pbk-form .chooser:not(.blank) .chosen{display:flex", css)
+        self.assertNotIn(".pb-edit .chooser .chosen,", css)

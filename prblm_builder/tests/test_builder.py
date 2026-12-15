@@ -99,6 +99,13 @@ class BuilderTests(TestCase):
     def test_preview_demo_and_unsaved_section(self):
         base = reverse("prblm_builder:preview")
         self.assertEqual(self.client.get(f"{base}?{self.scope()}&block=rich_text").status_code, 200)
+        # The unsaved section below is posted as a plain rich text block's form data; a
+        # site's own ``rich_text`` block may be shaped differently (e.g. a section with
+        # the text in a field).
+        from wagtail.blocks import RichTextBlock
+        _field, stream_block = registry.stream_block_for(self.model)
+        if not isinstance(stream_block.child_blocks["rich_text"], RichTextBlock):
+            self.skipTest("this site's rich_text block isn't a plain RichTextBlock")
         # A section as it is in the editor right now (its form fields, renumbered as the
         # field's only section).
         f = self.field
