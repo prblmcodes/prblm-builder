@@ -4,7 +4,7 @@
    Wagtail's StreamField form stays the single source of truth: adding, moving, duplicating
    and deleting sections call its JavaScript (insert / moveBlock / deleteBlock), and a
    section's fields are edited in that same form, shown one section at a time in the
-   sidebar. Save draft / Publish save the page exactly as Wagtail would.
+   section dialog. Save draft / Publish save the page exactly as Wagtail would.
 
    Each section on the canvas is an iframe rendered from the section's current form values
    (POSTed to the preview view, shown with `srcdoc`), so it updates while you type. */

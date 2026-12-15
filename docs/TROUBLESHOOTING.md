@@ -16,7 +16,7 @@ can't be previewed are listed at the bottom with the reason — and check the
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Which version is running? | Open **Page builder** in the admin menu: the version is at the foot of the menu ("prblm-builder v2.0.0"; 1.0+). Wagtail's is under **Settings**. Also `python -c "import prblm_builder; print(prblm_builder.__version__)"`. |
+| Which version is running? | Open **Page builder** in the admin menu: the version is at the foot of the menu (e.g. "prblm-builder v2.0.1"; 1.0+). Wagtail's is under **Settings**. Also `python -c "import prblm_builder; print(prblm_builder.__version__)"`. |
 | `pip install` leaves the old version | Same version number already installed → add `--force-reinstall --no-deps`. |
 | Canvas blank on a server | `collectstatic` not run. |
 | Warning `prblm_builder.W001` | Remove `PRBLM_BUILDER_SEED_NEW_BLOCKS` from your settings. |
@@ -101,15 +101,19 @@ can't be previewed are listed at the bottom with the reason — and check the
 
 ## Fixed in older versions — upgrade
 
-On 1.0 or later you won't meet these; on an older version, [upgrade](UPGRADING.md).
+Each row names the version that fixed it; on an older version, [upgrade](UPGRADING.md).
 
 | Symptom | Likely cause / fix |
 |---|---|
+| In the sidebar's **Page** tab, a folded panel can't be opened (no arrow to click) | Fixed in 2.0.1: the fold arrow sits in the panel's heading. Upgrade. |
+| An empty chooser (page, document, video…) in the section dialog shows an empty row stacked over **Choose…** | Fixed in 2.0.1. Upgrade. |
+| Page tab fields stick out past the sidebar on pages with comments | Fixed in 2.0.1. Upgrade. |
+| The Page tab says a header is "built into the page, not shared" though a hook renders the site's shared header | Since 2.0.1 the note says the page type sets it in code; a hook can return `prblm_builder.chrome.Shared(html, template=…)` to have it called the shared header — see [Choosing the header/footer per page type](GUIDE.md#choosing-the-headerfooter-per-page-type-in-code). |
 | `pip` wants to upgrade (or refuses) Wagtail/Django | Fixed in 0.9.0: the plugin only needs Wagtail 7.0+. Upgrade the plugin. |
 | `ImportError … BlockGroup` / `No module named 'wagtail.admin.telepath'` / `NodeNotFoundError … 0098_apitoken` | Wagtail older than 8.1 with plugin 0.8 or earlier → upgrade to 0.9.0. |
 | `makemigrations` wants to alter my page's `body` after upgrading to 0.5 | Expected if you use `builder_blocks()`: the built-in link fields changed. Run it; no data changes. |
 | Clicking **Publish** on an "Untitled page" does nothing | Fixed in 0.10.0 (the question used the browser's confirm box, which a browser can block silently). Upgrade. |
-| The editor always reopens on the Layout tab after saving | Fixed in 0.10.0: it reopens the tab you saved from. |
+| The editor always reopens on the Layout tab after saving (1.x) | Fixed in 0.10.0: it reopens the tab you saved from. |
 | The Content tab shows old sections for a moment after changing the layout | Fixed in 0.10.0: it shows "Loading the new sections…" until the editor reloads. |
 | A child page type lost its own fields (only the parent's show) | Fixed in 0.11.0: the Layout tab made for a parent page type was handed down to its child types. Upgrade, then drop any `PRBLM_BUILDER_PAGE_MODELS` workaround if you added one for this. |
 | A section's top is cut off, or it doesn't overlap the section above like on the page | Fixed in 0.9.0 (negative margins). Upgrade. |

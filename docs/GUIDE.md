@@ -857,7 +857,7 @@ Good to know:
 - The builder, in the first tab (normally **Content**) of the editor of every enabled page
   type, and a **Block library** button in its header.
 - A **Page builder** section in the admin sidebar (Block library; with the built-in
-  blocks app also Theme, Headers, Footers). The plugin's version ("prblm-builder v1.0.0")
+  blocks app also Theme, Headers, Footers). The plugin's version (e.g. "prblm-builder v2.0.1")
   is at the foot of its menu — mention it when reporting a problem.
 - With the built-in blocks app: a **Snippets** menu (Headers and Footers are snippets), a
   **Builder page** type in *Add page*, and the **Theme** settings.

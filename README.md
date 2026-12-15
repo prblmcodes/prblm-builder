@@ -25,11 +25,11 @@ About ten minutes, on any Wagtail site.
 **1. Install** it in your project's virtual environment:
 
 ```bash
-pip install "prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v2.0.0"
+pip install "prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v2.0.1"
 ```
 
 The repository is private: this uses your GitHub SSH key. (With an access token instead:
-`git+https://<token>@github.com/prblmcodes/prblm-builder.git@v2.0.0`.)
+`git+https://<token>@github.com/prblmcodes/prblm-builder.git@v2.0.1`.)
 
 ```bash
 # check it installed:
@@ -37,8 +37,8 @@ python -c "import prblm_builder; print(prblm_builder.__version__)"
 ```
 
 Or download the wheel attached to the [GitHub release](https://github.com/prblmcodes/prblm-builder/releases)
-and `pip install prblm_builder-2.0.0-py3-none-any.whl`. To keep it installed, put the same
-`prblm-builder @ git+…@v2.0.0` line in `requirements.txt`.
+and `pip install prblm_builder-2.0.1-py3-none-any.whl`. To keep it installed, put the same
+`prblm-builder @ git+…@v2.0.1` line in `requirements.txt`.
 
 **2. Add it to `INSTALLED_APPS`** (your settings file, e.g. `<project>/settings/base.py`):
 
@@ -101,26 +101,27 @@ Pin a release so every server installs the same version:
   the SSH URL, or a token in the HTTPS URL):
 
   ```text
-  prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v2.0.0
+  prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v2.0.1
   ```
 
 - **From the release wheel** — every GitHub release has the wheel attached. Keep it in your
   project (e.g. `deploy/wheels/`); no GitHub access needed on the server:
 
   ```text
-  prblm-builder @ file:./deploy/wheels/prblm_builder-2.0.0-py3-none-any.whl
+  prblm-builder @ file:./deploy/wheels/prblm_builder-2.0.1-py3-none-any.whl
   ```
 
-  or `pip install --no-index --find-links deploy/wheels prblm-builder==2.0.0`.
+  or `pip install --no-index --find-links deploy/wheels prblm-builder==2.0.1`.
 
 After each upgrade run `python manage.py migrate` and `collectstatic`.
 
 ## Upgrading
 
-Change the version (`@v1.0.0` → `@v2.0.0`), reinstall, `migrate`, restart. If pip says the
+Change the version (e.g. `@v2.0.0` → `@v2.0.1`), reinstall, `migrate`, restart. If pip says the
 version is already installed, add `--force-reinstall --no-deps`. Every release within a
 major version is a drop-in upgrade — see [what stays stable](https://github.com/prblmcodes/prblm-builder/blob/main/docs/UPGRADING.md#versions-and-compatibility).
-2.0 merges the Layout and Content tabs into one editor; no code changes needed.
+Coming from 1.x? 2.0 merges the Layout and Content tabs into one editor — no code changes
+needed, but tell your editors (see [1.x → 2.0](https://github.com/prblmcodes/prblm-builder/blob/main/docs/UPGRADING.md#notes-per-version)).
 Notes for each version:
 [UPGRADING.md](https://github.com/prblmcodes/prblm-builder/blob/main/docs/UPGRADING.md); what changed:
 [CHANGELOG.md](https://github.com/prblmcodes/prblm-builder/blob/main/CHANGELOG.md).

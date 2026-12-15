@@ -89,7 +89,7 @@ class OptionsTests(TestCase):
         self.assertIn("Error", skipped["broken"])
         self.assertIn("no text", skipped["spacer"])
         self.assertIn("heading", shown)
-        self.assertIn("broken", palette_names())  # still draggable in the Layout tab
+        self.assertIn("broken", palette_names())  # still draggable onto the canvas
         r = self.client.get(reverse("prblm_builder:demo"))
         self.assertContains(r, "preview 2 blocks on their own")
 

@@ -1,6 +1,6 @@
 # Upgrading
 
-1. Change the version you install (e.g. `@v1.0.0` → `@v2.0.0` in `requirements.txt`, or
+1. Change the version you install (e.g. `@v2.0.0` → `@v2.0.1` in `requirements.txt`, or
    download the new release wheel) and install it.
 2. Run `python manage.py migrate` (and `collectstatic` in production).
 3. Restart the server. The plugin's CSS/JS are version-stamped, so browsers load the new

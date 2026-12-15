@@ -133,7 +133,7 @@ class HeadersFootersTests(TestCase):
         self.assertNotIn("Acme Header", self.client.get(page.url).content.decode())
 
     def test_custom_choice_without_a_header_falls_back_to_default(self):
-        # The fields are hidden (edited via the Layout sidebar), so no hidden-field error:
+        # The fields are hidden (edited via the builder sidebar's Page tab), so no hidden-field error:
         # a chosen header that was deleted simply falls back to the site default.
         set_chrome()
         page = self.make_builder(header_choice="custom")

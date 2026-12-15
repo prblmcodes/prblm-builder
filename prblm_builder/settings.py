@@ -97,7 +97,7 @@ def exclude_blocks():
 
 def library_scope():
     """What the Block library lists: ``"builder"`` (default) = the blocks offered in the
-    Layout palettes (top-level blocks of builder-enabled page fields); ``"all"`` = the
+    builder palettes (top-level blocks of builder-enabled page fields); ``"all"`` = the
     top-level blocks of every StreamField in the project (snippets, settings, …)."""
     scope = _get("PRBLM_BUILDER_LIBRARY_SCOPE", "builder")
     return scope if scope in ("builder", "all") else "builder"
@@ -183,7 +183,7 @@ def canvas_overlap():
 
 
 def block_order():
-    """Order of blocks and groups in the Layout sidebar and Block library: ``"usage"``
+    """Order of blocks and groups in the builder's sidebar and Block library: ``"usage"``
     (default; most used first) or ``"alpha"`` (A–Z)."""
     value = str(_get("PRBLM_BUILDER_BLOCK_ORDER", "usage") or "usage").lower()
     return value if value in ("usage", "alpha") else "usage"

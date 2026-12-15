@@ -189,7 +189,7 @@ class BuilderPage(Page):
         help_text="Used when Footer is \"Choose one\".")
 
     content_panels = Page.content_panels + [FieldPanel("body")]
-    # Header / footer are layout, not content: edited from the "Page" tab of the Layout
+    # Header / footer are layout, not content: edited from the "Page" tab of the builder
     # sidebar (one dropdown each), which writes into these hidden fields.
     builder_layout_panels = [
         FieldPanel(name, attrs={"data-prblm-page-option": ""})

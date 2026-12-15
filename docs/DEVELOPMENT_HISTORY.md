@@ -16,7 +16,8 @@ in this doc depends on that host site; it works on any Wagtail project.
 A visual **drag-and-drop page builder** for Wagtail. It turns the page editor's
 **Content** tab into a canvas where you compose a page by dragging the site's *own*
 StreamField blocks — reorder, duplicate, delete, with live desktop-scaled previews — and
-edit a section's words and images in the sidebar while the canvas updates as you type.
+edit a section's words and images in a dialog over the page while the canvas updates as
+you type.
 Everything saves with the page's own **Save draft / Publish** (nothing extra to save).
 (Until 2.0 the builder was a separate **Layout** tab next to Content; see the journey.)
 
@@ -704,7 +705,7 @@ A block can also opt out itself: `class Meta: builder = False`.
     shown)*.
   The two admin tweaks can be turned off with `PRBLM_BUILDER_ADMIN_TWEAKS = False`.
 - Built against Wagtail 7 / Django 5.2; 0.1–0.8 required Wagtail 8.1+ / Django 6.1+. Since
-  0.9: **Wagtail 7.0+ (<9), Django from Wagtail, Python 3.12+** (CI: Python 3.12–3.14 on the
+  0.9: **Wagtail 7.0+ (<9), Django from Wagtail, Python 3.12+** (CI: Python 3.12–3.15 on the
   latest Wagtail, and Wagtail 7.0 / Django 5.2). Version-dependent imports live in
   `compat.py`; `BuilderSettingsMixin` needs 8.1's `form_layout` (no-op before); block
   `description` / `preview_value` need 6.4. New migrations must depend on
@@ -779,12 +780,12 @@ prblm_builder/blocks/         optional built-in blocks app (0.3)
   __init__.py        builder_blocks()
   apps.py, checks.py app config; requires wagtail.contrib.settings
   sections/          base.py (shared blocks) + site, heroes, content, conversion, media, utility
-  models.py          ThemeSettings, SiteChrome, BuilderPage (+ migrations/0001_initial.py)
+  models.py          ThemeSettings, SiteHeader, SiteFooter, BuilderPage (+ migrations 0001–0003)
   theme.py, chrome.py, icons.py
   templatetags/prblm_blocks.py   prblm_assets, prblm_header/footer, pbk_icon/image/placeholder
   templates/prblm_builder/blocks/  section.html base, _link/_heading partials, one per block,
                                    builder_page.html
-  static/prblm_builder/blocks/     blocks.css, blocks.js
+  static/prblm_builder/blocks/     blocks.css, blocks.js, link-block.js
   wagtail_hooks.py   menu items, hide from Settings, prblm_builder_chrome provider
 tests/test_blocks_foundation.py, test_blocks.py, test_builder_page.py
 ```
@@ -821,13 +822,13 @@ block's default content into one HTML file and screenshotting it with headless C
 10. ~~**Dark mode**~~ — done in 2.0: the builder takes its colours from Wagtail's theme
     variables; the Block library (not an admin page) gets the user's Wagtail theme classes
     and its own light / dark values (`library.css`). Previews keep the site's look.
-12. ~~**One editor (Content + Layout)**~~ — done in 2.0, as the only editor (no setting to
-    bring back two tabs: keeping both would have kept all of the sync code). Sections are
-    edited in the sidebar, not a dialog, so the canvas stays visible while typing. Plan and
-    decisions: `docs/plans/v2.0.0.md`.
-13. **Device widths on the canvas** — 1.x had code for tablet / mobile widths but no
-    visible buttons for it (dead in the Layout tab); removed in 2.0. Could come back as a
-    visible toggle if wanted.
 11. **Wagtail 9** — the requirement is `wagtail>=7.0,<9`. Wagtail 9 wasn't released when
     0.11 was made (8.1.1 latest, Dec 2026); when it is, run CI on it, check the admin-class
     tweaks (§7) and the deprecations (`RemovedInWagtail90Warning`), then raise the cap.
+12. ~~**One editor (Content + Layout)**~~ — done in 2.0, as the only editor (no setting to
+    bring back two tabs: keeping both would have kept all of the sync code). Sections are
+    edited in a centred dialog over the page (movable and resizable, so the canvas can stay
+    visible while typing). Plan and decisions: `docs/plans/v2.0.0.md`.
+13. **Device widths on the canvas** — 1.x had code for tablet / mobile widths but no
+    visible buttons for it (dead in the Layout tab); removed in 2.0. Could come back as a
+    visible toggle if wanted.

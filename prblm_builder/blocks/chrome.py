@@ -45,7 +45,7 @@ def option_value(kind, page=None):
 
 
 def _override(kind, request):
-    """An unsaved choice from the Layout sidebar (``?options={"header": "id:3"}``), used
+    """An unsaved choice from the builder sidebar (``?options={"header": "id:3"}``), used
     to show it on the canvas before saving."""
     import json
     raw = request.GET.get("options") if request is not None else None

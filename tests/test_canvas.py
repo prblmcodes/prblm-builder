@@ -168,7 +168,7 @@ class CopyPasteTests(TestCase):
 
 @override_settings(STORAGES=STORAGES)
 class DraftNotLiveTests(TestCase):
-    """The Layout tab shows the latest draft (like Wagtail's editor), not the published page."""
+    """The builder shows the latest draft (like Wagtail's editor), not the published page."""
 
     def setUp(self):
         self.client.force_login(get_user_model().objects.create_superuser("dr", "dr@example.com", "pw"))

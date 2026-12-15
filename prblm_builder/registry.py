@@ -211,7 +211,7 @@ def _library_sources():
                 if isinstance(field, StreamField):
                     yield model, field.name, field.stream_block
         return
-    # "builder": exactly what the Layout palettes offer — top-level blocks of the
+    # "builder": exactly what the builder palettes offer — top-level blocks of the
     # builder-enabled page fields. Blocks only used nested inside others (links,
     # buttons, …) or in non-page StreamFields never show up.
     # The site's own page types first, the Builder page last: a site block added to the

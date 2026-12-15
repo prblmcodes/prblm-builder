@@ -10,7 +10,7 @@ Install first with the [Quick start](../README.md#quick-start); every setting is
 - [1. A page model the builder picks up](#1-a-page-model-the-builder-picks-up)
 - [2. A simple block: template, description, preview value](#2-a-simple-block-template-description-preview-value)
 - [3. A block that isn't a section (hidden from the palette)](#3-a-block-that-isnt-a-section-hidden-from-the-palette)
-- [4. A section with layout settings](#4-a-section-with-layout-settings)
+- [4. A section with settings (background, anchor ID)](#4-a-section-with-settings-background-anchor-id)
 - [5. Reuse the built-in link block](#5-reuse-the-built-in-link-block)
 - [6. Built-in blocks next to your own](#6-built-in-blocks-next-to-your-own)
 - [7. Your blocks on the ready-made Builder page](#7-your-blocks-on-the-ready-made-builder-page)
@@ -54,8 +54,9 @@ class ArticlePage(Page):
 ```
 
 What editors get: the **Content** tab is the builder (drag, reorder, duplicate, copy /
-paste, edit a section's fields in the sidebar with the canvas updating as they type); the
-title is in the sidebar's **Page** tab; Save draft / Publish save it all.
+paste; ✎ or a double-click opens a section's fields in a dialog over the page, and the canvas
+updates as they type); the title is in the sidebar's **Page** tab; Save draft / Publish save
+it all.
 
 ## 2. A simple block: template, description, preview value
 
@@ -101,7 +102,7 @@ class ButtonLinkBlock(blocks.StructBlock):
     class Meta:
         template = "myapp/blocks/button.html"
         icon = "link"
-        builder = False          # not a section: never offered in the Layout palette
+        builder = False          # not a section: never offered in the builder's palette
 ```
 
 ```django
@@ -114,11 +115,11 @@ the ones that are also offered at the top level. You can also hide blocks from s
 `PRBLM_BUILDER_EXCLUDE_BLOCKS = ["button", "myapp.blocks.ButtonLinkBlock"]` (by name, or by
 full class path — see [Hiding a block](GUIDE.md#hiding-a-block)).
 
-## 4. A section with layout settings
+## 4. A section with settings (background, anchor ID)
 
 Some fields are about *how* a section looks, not *what it says*: a background, an anchor
-ID, a "compact" switch. List them in `Meta.builder_settings` and the section editor shows
-them together under **Section settings**. Add `BuilderSettingsMixin` to also put them in
+ID, a "compact" switch. List them in `Meta.builder_settings` and the section dialog shows
+them on its own **Settings** tab, next to **Content**. Add `BuilderSettingsMixin` to also put them in
 Wagtail's collapsed **settings** area of the block's form (Wagtail 8.1+).
 
 ```python
@@ -133,7 +134,7 @@ class PromoBlock(BuilderSettingsMixin, blocks.StructBlock):
     text = blocks.TextBlock(required=False)
     image = ImageChooserBlock(required=False)
     button = ButtonLinkBlock()
-    # Layout settings — listed in Meta.builder_settings:
+    # Section settings — listed in Meta.builder_settings:
     background = blocks.ChoiceBlock(
         choices=[("light", "Light"), ("dark", "Dark")], default="light")
     anchor_id = blocks.CharBlock(required=False, label="Anchor ID")
@@ -175,8 +176,9 @@ Good to know:
 - Colour **swatches**: the four background names `light / muted / dark / brand` show as
   swatches; for the built-in blocks they use your Theme's colours, for your own blocks just
   the names (your CSS decides what "dark" means).
-- **Two-column fields** in the section editor are always on for the built-in blocks; turn them
-  on for your own blocks with `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True`.
+- **Two-column fields:** in the builder's section dialog every block (yours too) has them;
+  elsewhere in the admin the built-in blocks always do, and your own blocks with
+  `PRBLM_BUILDER_SITE_BLOCK_COLUMNS = True`.
 
 ## 5. Reuse the built-in link block
 

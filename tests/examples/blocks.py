@@ -15,7 +15,7 @@ class HeadingBlock(blocks.CharBlock):
         preview_value = "A heading for the next part of the page"
 
 
-# 2. A small piece used inside other blocks — hidden from the Layout palette.
+# 2. A small piece used inside other blocks — hidden from the builder's palette.
 class ButtonLinkBlock(blocks.StructBlock):
     label = blocks.CharBlock(required=False)
     url = blocks.CharBlock(required=False, help_text="https://…, /path/ or #section")
@@ -23,16 +23,16 @@ class ButtonLinkBlock(blocks.StructBlock):
     class Meta:
         template = "examples/blocks/button.html"
         icon = "link"
-        builder = False          # not a section: never offered in the Layout palette
+        builder = False          # not a section: never offered in the builder's palette
 
 
-# 3. A section with layout settings (⚙ in the Layout tab).
+# 3. A section with settings (the section dialog's Settings tab).
 class PromoBlock(BuilderSettingsMixin, blocks.StructBlock):
     title = blocks.CharBlock()
     text = blocks.TextBlock(required=False)
     image = ImageChooserBlock(required=False)
     button = ButtonLinkBlock()
-    # Layout settings — listed in Meta.builder_settings:
+    # Section settings — listed in Meta.builder_settings:
     background = blocks.ChoiceBlock(
         choices=[("light", "Light"), ("dark", "Dark")], default="light")
     anchor_id = blocks.CharBlock(required=False, label="Anchor ID")

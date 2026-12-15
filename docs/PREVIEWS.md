@@ -1,6 +1,6 @@
 # Set up previews for your site
 
-The Layout canvas, the sidebar thumbnails and the Block library show each section in its own
+The builder's canvas (the page editor's **Content** tab), the sidebar thumbnails and the Block library show each section in its own
 small page. Out of the box that page loads only your CSS / JS files. This guide makes it
 behave like your real pages: same `<head>`, same fonts, same `<body>` state, per site.
 Allow 20–30 minutes for a typical project. Every step is optional — stop when the canvas
@@ -206,7 +206,7 @@ tab then tells editors it's the site's shared header instead of "set in code".
 
 ## 9. Check it
 
-Open a page with several sections in the editor and compare the **Layout** canvas with
+Open a page with several sections in the editor and compare the builder's canvas with
 Wagtail's **Preview** panel:
 
 - [ ] fonts and colours match (else: CSS order, `body_class`, the preview template);
