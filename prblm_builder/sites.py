@@ -10,6 +10,7 @@ what differs per site; anything not set falls back to the global settings::
             "body_attrs": {"x-data": "{ showModal: false }"}, "html_attrs": {"data-theme": "light"},
             "header_template": "shop/header.html", "footer_template": "shop/footer.html",
             "template": "shop/prblm_preview.html",
+            "from_page": True, "header_selector": "body > header",   # previews from the real page
         },
         "Landing": {...},            # the Site's name
         "staging-*.example.com": {...},  # a wildcard
@@ -31,7 +32,8 @@ logger = logging.getLogger("prblm_builder")
 _WARNED = set()
 
 KEYS = ("css", "js", "body_class", "body_attrs", "html_attrs", "header_template",
-        "footer_template", "template", "canvas_overlap")
+        "footer_template", "template", "canvas_overlap", "from_page", "header_selector",
+        "footer_selector")
 
 
 def site_for(page=None, request=None, hostname=None):
@@ -80,6 +82,8 @@ def config(page=None, request=None, site=None):
         "template": cfg.preview_template(),
         "body_attrs": cfg.preview_body_attrs(), "html_attrs": cfg.preview_html_attrs(),
         "canvas_overlap": cfg.canvas_overlap(),
+        "from_page": cfg.preview_from_page(),
+        "header_selector": cfg.header_selector(), "footer_selector": cfg.footer_selector(),
     }
     sites = cfg.preview_sites()
     if not sites:

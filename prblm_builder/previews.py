@@ -196,17 +196,22 @@ def _attrs(entry, names):
     return str(html) + flags
 
 
-def css_tags(items):
+def css_tags(items, request=None, page=None):
     """``<link>`` / ``<style>`` tags for ``PRBLM_BUILDER_PREVIEW_CSS`` entries. An entry is a
     static path or URL, or a dict: ``{"href": …, "media": "print", "integrity": …,
-    "crossorigin": "anonymous"}``, ``{"href": …, "rel": "preload", "as": "font"}`` or
-    ``{"inline": "body{…}"}``."""
+    "crossorigin": "anonymous"}``, ``{"href": …, "rel": "preload", "as": "font"}``,
+    ``{"inline": "body{…}"}`` or ``{"template": "fonts.css.html"}`` — a template of CSS
+    (e.g. ``@font-face`` rules using ``{% static %}``), rendered with the request and
+    ``page`` and printed inside ``<style>``."""
     from django.utils.html import escape
     out = []
     for it in items:
         if isinstance(it, dict):
             if it.get("inline"):
                 out.append(f"<style>{it['inline']}</style>")
+                continue
+            if it.get("template"):
+                out.append(_template_css(it["template"], request, page, it.get("media")))
                 continue
             href = it.get("href") or it.get("src")
             if not href:
@@ -216,6 +221,28 @@ def css_tags(items):
         elif it:
             out.append(f'<link rel="stylesheet" href="{escape(_url(str(it)))}">')
     return "".join(out)
+
+
+def _template_css(name, request=None, page=None, media=None):
+    """A ``{"template": …}`` CSS entry: the template rendered (with the request's context
+    processors) inside ``<style>``. A template that fails is left out and logged, so one
+    bad entry never breaks a preview."""
+    import logging
+
+    from django.template.loader import render_to_string
+    from django.utils.html import escape
+    try:
+        css = render_to_string(name, {"page": page, "self": page, "prblm_preview": True},
+                               request=request)
+    except Exception:
+        logging.getLogger("prblm_builder").warning(
+            "prblm-builder: couldn't render the CSS template %r", name, exc_info=True)
+        return ""
+    # A template may hold its own <style> element (it's often included as one in base.html).
+    css = re.sub(r"</?style\b[^>]*>", "", css, flags=re.I).strip()
+    css = css.replace("</", "<\\/")        # can't close the <style> element early
+    attr = f' media="{escape(media)}"' if media else ""
+    return f"<style{attr}>{css}</style>"
 
 
 def js_tags(items):
@@ -291,17 +318,44 @@ def _canvas_head():
     return INERT_LINKS_JS + style
 
 
-def frame(block_html, request, page=None, site=None):
+def shell_frame(block_html, shell, block_type=None):
+    """A preview page made from the site's real page (``PRBLM_BUILDER_PREVIEW_FROM_PAGE``;
+    ``shell`` from ``pageshell.get``): its <head>, <html> / <body> attributes, the
+    elements the page puts around a section of ``block_type`` (none for a header /
+    footer, which bring their own), and the scripts at the end of its <body>."""
+    from django.utils.html import escape
+    html_attrs = dict(shell.html_attrs)
+    html_class = " ".join(x for x in (CANVAS_CLASS, str(html_attrs.pop("class", "") or "")) if x)
+    opening, closing = shell.wrap(block_type) if block_type else ("", "")
+    return "".join([
+        f'<!doctype html><html class="{escape(html_class)}"{attrs_html(html_attrs)}><head>'
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        shell.head,
+        _canvas_head(),
+        "<style>html,body{margin:0;height:auto!important;min-height:0!important}</style>",
+        f"</head><body{attrs_html(shell.body_attrs)}>",
+        opening, SECTION_START, _strip_lazy(block_html), SECTION_END, closing,
+        _strip_lazy(shell.body_end),
+        "</body></html>",
+    ])
+
+
+def frame(block_html, request, page=None, site=None, shell=None, block_type=None):
     """A whole HTML page showing one section (or header/footer) for a preview iframe.
 
-    With ``PRBLM_BUILDER_PREVIEW_TEMPLATE`` (or a site's ``template``) the section is
-    rendered inside the site's own template, so it gets the site's real <head>, <body>
+    With ``shell`` (the real page, ``PRBLM_BUILDER_PREVIEW_FROM_PAGE``) the section sits
+    in the site's rendered page — see ``shell_frame``. With
+    ``PRBLM_BUILDER_PREVIEW_TEMPLATE`` (or a site's ``template``) the section is rendered
+    inside the site's own template, so it gets the site's real <head>, <body>
     attributes, inline scripts and wrappers. Otherwise a plain page with the configured
     CSS / JS and body class."""
     from django.template.loader import render_to_string
     from django.utils.safestring import mark_safe
 
     from .sites import config
+    if shell is not None and shell.ok:
+        return shell_frame(block_html, shell, block_type)
     conf = config(page, request, site)
     section = _strip_lazy(block_html)
     if conf["template"]:
@@ -320,7 +374,7 @@ def frame(block_html, request, page=None, site=None):
         f'<!doctype html><html class="{escape(html_class)}"{attrs_html(html_attrs)}><head>'
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        css_tags(conf["css"]),
+        css_tags(conf["css"], request, page),
         _canvas_head(),
         # No body padding: on the builder canvas sections stack flush, like a real page.
         # Height auto: the frame keeps a tall viewport (for vh sizes), and a site rule like

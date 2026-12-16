@@ -187,6 +187,10 @@ html.pb-resizing *{user-select:none !important}
 .pb-thumb{position:relative;width:100%;min-height:40px;overflow:hidden;border-radius:6px;background:var(--pb-soft);border:1px solid var(--pb-line)}
 .pb-thumb-frame{position:absolute;top:0;left:0;width:1280px;border:0;transform-origin:top left;pointer-events:none;background:#fff}
 .pb-pitem-name{display:flex;align-items:center;gap:7px;padding:7px 4px 2px;font-size:13px;font-weight:600}
+.pb-shell-note{margin:0 0 12px;padding:9px 11px;border-radius:8px;background:var(--pb-warn-bg);border:1px solid var(--pb-warn-line);
+  color:var(--pb-ink);font-size:12.5px;line-height:1.45}
+.pb-shell-note strong{display:block;margin-bottom:2px}
+.pb-shell-dev{display:block;margin-top:5px;color:var(--pb-mute);font-size:11.5px;overflow-wrap:anywhere}
 .pb-pitem--incomplete{border-color:var(--pb-warn-line)}
 .pb-pitem-note{display:block;margin:4px 4px 2px;padding:3px 7px;border-radius:5px;background:var(--pb-warn-bg);color:var(--pb-ink);font-size:11.5px;font-weight:600;line-height:1.35}
 .pb-grip{color:var(--pb-line-strong);font-size:11px;letter-spacing:-2px}

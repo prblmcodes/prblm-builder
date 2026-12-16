@@ -147,7 +147,7 @@ def prblm_site_css(context):
     page, request = context.get("page"), context.get("request")
     if page is None or not chrome.needs_site_assets(page, request):
         return ""
-    return mark_safe(css_tags(config(page, request)["css"]))
+    return mark_safe(css_tags(config(page, request)["css"], request, page))
 
 
 @register.simple_tag(takes_context=True)

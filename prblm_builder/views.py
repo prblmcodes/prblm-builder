@@ -296,6 +296,12 @@ def _chrome_info(kind, page=None, request=None, model=None, src=None):
     elif src[0] == "page":
         text = (f"This page type has no separate {noun}. If it needs one, build it from "
                 f"sections on the page.")
+    elif src[0] == "live":
+        text = (f"Your site's {noun}, as on the live page. It's part of the site's page "
+                f"template, so it isn't edited here.")
+        where = f"the part matching “{src[1]}”" if src[1] else f"the page's own <{kind}>"
+        dev = (f"For developers: taken from the rendered page ({where}); "
+               f"PRBLM_BUILDER_{kind.upper()}_SELECTOR picks another part.")
     elif src[0] == "template":
         from .sites import site_for
         site = site_for(page, request)
@@ -366,6 +372,7 @@ def builder_context(request, instance, form=None, field_name=None):
             "canvasHeight": cfg.canvas_height(),
             "canvasOverlap": bool(site_config(site=site)["canvas_overlap"]),
         },
+        "shell_error": _shell_error(request, page, None if page else model),
         "page_options": page_options,
         "page_options_editable": any(o.get("choices") for o in page_options),
         "preview_url": preview_url,
@@ -379,6 +386,13 @@ def builder_context(request, instance, form=None, field_name=None):
         "restore_seeded": form.data.get("_pb_seeded", "") if getattr(form, "is_bound", False) else "",
         "restore_copies": form.data.get("_pb_copies", "") if getattr(form, "is_bound", False) else "",
     }
+
+
+def _shell_error(request, page=None, model=None):
+    """Why previews couldn't be made from the real page (``""`` when they could, or the
+    mode is off) — shown above the sections in the sidebar."""
+    shell = _shell(request, page, model)
+    return shell.error if shell is not None and not shell.ok else ""
 
 
 def builder(request, page_id):
@@ -451,6 +465,35 @@ def _theme_class(request):
     return f"w-theme-{theme} w-contrast-{contrast}"
 
 
+def _library_preview_notes(request, models, site=None):
+    from django.utils.text import capfirst
+    """Notes about how the library's previews are made: ``(shell_errors, drift)``.
+    ``shell_errors``: ``[{"label", "error"}]`` page types whose real page couldn't be
+    rendered (``PRBLM_BUILDER_PREVIEW_FROM_PAGE``; their cards use the preview settings).
+    ``drift``: without that mode (and without a preview template), the stylesheets a real
+    page has that previews don't load, and the other way round — or ``None``."""
+    from . import pageshell
+    from .sites import config
+    conf = config(request=request, site=site)
+    errors, drift = [], None
+    try:
+        if conf.get("from_page"):
+            for model in models:
+                shell = pageshell.get(request, model=model, site=site)
+                if shell is not None and not shell.ok:
+                    errors.append({"label": capfirst(str(model._meta.verbose_name)), "error": shell.error})
+        elif not conf.get("template"):
+            # Built-in Builder pages are self-contained: compare with the site's own types.
+            site_models = [m for m in models if not m.__module__.startswith(registry.BUILTIN_MODULE)]
+            found = pageshell.stylesheet_drift(request, site_models, conf)
+            if found:
+                page, missing, extra = found
+                drift = {"page": page.title, "missing": missing, "extra": extra}
+    except Exception:
+        logger.warning("prblm-builder: couldn't check the previews against a real page", exc_info=True)
+    return errors, drift
+
+
 def _library_model(entry, pages):
     """``(model, name)``: the page type a Block library card previews its block on — the
     one with the most published pages using it (ties: the first found)."""
@@ -486,7 +529,7 @@ def demo(request):
             from wagtail.models import Site
             usage_site = Site.objects.filter(hostname=site_host).first()
     site_param = f"&site={site_host}" if site_host and site_host != sites.ALL else ""
-    page_types = {}
+    page_types, card_models = {}, []
     by_kind = {registry.KIND_BUILTIN: [], registry.KIND_SITE: []}
     for e in entries:
         by_kind[registry.KIND_BUILTIN if e["builtin"] else registry.KIND_SITE].append(e)
@@ -513,6 +556,8 @@ def demo(request):
                 pages = demo_mod.usage(name, block, usage_site)
                 src_kind, src_page = demo_mod.source(block, name)
                 model, model_name = _library_model(e, pages)
+                if model not in card_models:
+                    card_models.append(model)
                 for m, _n in e["models"]:
                     page_types[registry.model_label(m)] = str(m._meta.verbose_name)
                 field = registry.target_field_name(model) if not scope_all else None
@@ -542,6 +587,7 @@ def demo(request):
         if kind_entry["groups"]:
             kinds.append(kind_entry)
     sections = [k for k in by_kind if by_kind[k]]
+    shell_errors, drift = _library_preview_notes(request, card_models, usage_site)
     return render(request, "prblm_builder/demo.html", {
         "theme_class": _theme_class(request),
         "groups": groups,
@@ -557,6 +603,8 @@ def demo(request):
         "admin_home": reverse("wagtailadmin_home"),
         "site": site_host,
         "site_param": site_param,
+        "shell_errors": shell_errors,
+        "drift": drift,
         "page_types": sorted(page_types.items(), key=lambda kv: kv[1].lower()),
         "without_builder": [{"label": str(m._meta.verbose_name), "model": registry.model_label(m),
                              "reason": reason} for m, reason in registry.pages_without_builder()],
@@ -567,6 +615,18 @@ def demo(request):
 
 
 # ----------------------------------------------------------------- block preview (iframe body)
+def _shell(request, page=None, model=None):
+    """The site's real page to put previews in (``PRBLM_BUILDER_PREVIEW_FROM_PAGE``), or
+    ``None`` (mode off). A page that can't be rendered gives a ``Shell`` with ``error``
+    set; previews then use the preview settings."""
+    from . import pageshell
+    try:
+        return pageshell.get(request, page, model)
+    except Exception:
+        logger.warning("prblm-builder: couldn't prepare real-page previews", exc_info=True)
+        return None
+
+
 def _preview_field(model, request):
     """``(field_name, stream_block)`` a preview is about: the model's builder field, or a
     StreamField named by ``?field=`` (the Block library, which also lists page types and
@@ -603,12 +663,14 @@ def preview(request):
     # Lets the site's template tags (analytics, tracking, SEO) skip themselves in previews.
     request.is_prblm_preview = True
     page, model = _scope(request)
+    shell = _shell(request, page, model)
     chrome_kind = request.GET.get("chrome")
     if chrome_kind in ("header", "footer"):
         request.is_preview = True
         html = chrome.html(chrome_kind, request, page, None if page else model)
         # Nothing to show → an empty frame (the canvas hides it), not an error page.
-        return HttpResponse(previews.frame("" if _is_blank(html) else html, request, page=page))
+        return HttpResponse(previews.frame("" if _is_blank(html) else html, request, page=page,
+                                           shell=shell))
 
     field_name, stream_block = _preview_field(model, request) if model else (None, None)
     if request.method == "POST":
@@ -621,9 +683,10 @@ def preview(request):
             logger.warning("prblm-builder: couldn't read a section from the form", exc_info=True)
             child = None
         if child is None:
-            return HttpResponse(previews.frame("", request, page=page))
+            return HttpResponse(previews.frame("", request, page=page, shell=shell))
         html = _render_block_safe(child.block, child.value, request, page)
-        return HttpResponse(previews.frame(html, request, page=page))
+        return HttpResponse(previews.frame(html, request, page=page, shell=shell,
+                                           block_type=child.block_type))
 
     block_name = request.GET.get("block")
     # Scoped to a page/model → that field's block; otherwise (demo) resolve anywhere.
@@ -639,4 +702,5 @@ def preview(request):
     if request.GET.get("trim") == "1":
         value = previews.trim_for_demo(block, value)
     html = _render_block_safe(block, value, request, src_page or page)
-    return HttpResponse(previews.frame(html, request, page=page))
+    return HttpResponse(previews.frame(html, request, page=page, shell=shell,
+                                       block_type=block_name if model else None))

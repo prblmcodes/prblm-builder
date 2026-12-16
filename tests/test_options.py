@@ -267,3 +267,26 @@ class RenamedSettingTests(TestCase):
 
     def test_no_warning_without_old_names(self):
         self.assertEqual(checks.renamed_settings(None), [])
+
+
+class TemplateCssEntryTests(TestCase):
+    """2.1: ``{"template": …}`` in PRBLM_BUILDER_PREVIEW_CSS — CSS kept in a template
+    (fonts inlined in base.html with {% include %}) reaches previews."""
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("tc", "tc@example.com", "pw"))
+
+    @override_settings(PRBLM_BUILDER_PREVIEW_CSS=["css/site.css", {"template": "testapp/fonts.css.html"},
+                                                  {"template": "testapp/missing.css.html"}])
+    def test_rendered_inside_style(self):
+        html = self.client.get(reverse("prblm_builder:preview") + "?block=hero&demo=1&builtin=1").content.decode()
+        self.assertIn('<style>@font-face{font-family:Outfit;src:url("/static/fonts/outfit.woff2")}</style>', html)
+        self.assertIn('href="/static/css/site.css"', html)
+        self.assertNotIn("missing.css", html)             # a missing template is left out
+
+    def test_cannot_close_the_style_element(self):
+        from prblm_builder import previews
+        with mock.patch("django.template.loader.render_to_string", return_value="a{}</style><script>x</script>"):
+            out = previews._template_css("x.html")
+        self.assertEqual(out.count("</"), 1)               # only the closing </style>
+        self.assertTrue(out.endswith("</style>"))

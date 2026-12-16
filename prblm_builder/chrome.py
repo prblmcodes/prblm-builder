@@ -8,7 +8,10 @@ Resolution order for a page (``kind`` is "header" or "footer"):
    header/footer (the Page tab then says so). The optional blocks app uses this hook for
    its Builder page.
 2. The site's own template: ``PRBLM_BUILDER_HEADER_TEMPLATE`` / ``_FOOTER_TEMPLATE``.
-3. ``prblm_builder_chrome`` hooks — a fallback (the blocks app's site-default header/footer).
+3. With ``PRBLM_BUILDER_PREVIEW_FROM_PAGE``: the header/footer of the site's real rendered
+   page (``PRBLM_BUILDER_HEADER_SELECTOR`` / ``_FOOTER_SELECTOR``, else its top-level
+   ``<header>`` / ``<footer>``) — see ``pageshell``.
+4. ``prblm_builder_chrome`` hooks — a fallback (the blocks app's site-default header/footer).
 """
 import logging
 
@@ -68,6 +71,9 @@ def html(kind, request, page=None, model=None):
     out = template_html(kind, request, page)
     if out:
         return out
+    live = from_page(kind, request, page, model)
+    if live:
+        return live
     for fn in hooks.get_hooks(DEFAULT_HOOK):
         try:
             result = fn(kind, request, page)
@@ -77,6 +83,21 @@ def html(kind, request, page=None, model=None):
         if result:
             return result
     return ""
+
+
+def from_page(kind, request, page=None, model=None):
+    """The header/footer taken from the site's real page (``PRBLM_BUILDER_PREVIEW_FROM_PAGE``),
+    or ``""`` (mode off, nothing found, or the page couldn't be rendered)."""
+    from . import pageshell
+    try:
+        shell = pageshell.get(request, page, model)
+    except Exception:
+        logger.warning("prblm-builder: couldn't read the page's %s", kind, exc_info=True)
+        return ""
+    if shell is None or not shell.ok:
+        return ""
+    part = getattr(shell, kind, None)
+    return SafeString(part) if part and not _blank(part) else ""
 
 
 def _blank(html):
@@ -93,7 +114,8 @@ def source(kind, request, page=None, model=None):
     ``html()``: ``("page", shows)`` — the page type's own code (a
     ``prblm_builder_chrome_for_page`` hook; ``shows`` False when it returns nothing);
     ``("shared", template)`` — such a hook returned ``Shared(...)``: the site's shared one;
-    ``("template", name)`` — the site's own template; ``("default", None)`` — a fallback
+    ``("template", name)`` — the site's own template; ``("live", selector)`` — taken from
+    the site's real page (``selector`` ``""`` when guessed); ``("default", None)`` — a fallback
     hook (the built-in blocks' site-default header/footer); ``("none", None)``."""
     for fn in hooks.get_hooks(PAGE_HOOK):
         try:
@@ -108,6 +130,9 @@ def source(kind, request, page=None, model=None):
     tmpl = template_name(kind, page, request)
     if tmpl:
         return "template", tmpl
+    if from_page(kind, request, page, model):
+        from .sites import config
+        return "live", config(page, request)[f"{kind}_selector"] or ""
     for fn in hooks.get_hooks(DEFAULT_HOOK):
         try:
             result = fn(kind, request, page)

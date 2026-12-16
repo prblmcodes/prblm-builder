@@ -22,6 +22,15 @@ it lets the builder find the StreamField's JavaScript object on every supported 
       </div>
 
       <div class="pb-tabpanel" id="pb-tab-sections" role="region" aria-labelledby="pb-tabbtn-sections">
+        {% if shell_error %}
+        <div class="pb-shell-note" role="status">
+          <strong>Previews couldn't use the real page.</strong>
+          They use the preview settings instead, so they may not look exactly like the site.
+          <span class="pb-shell-dev">For developers: rendering the page for
+          PRBLM_BUILDER_PREVIEW_FROM_PAGE failed ({{ shell_error }}). The full error is in
+          the prblm_builder log.</span>
+        </div>
+        {% endif %}
         <p class="pb-palette-title">Add a section</p>
         <input type="search" id="pb-search" class="pb-search" placeholder="Search sections…" autocomplete="off" aria-label="Search sections">
         {% if show_kinds %}

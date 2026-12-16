@@ -198,3 +198,29 @@ def page_type_enabled():
     """Whether editors can create the built-in "Builder page" type (needs the optional
     ``prblm_builder.blocks`` app). Existing Builder pages keep working either way."""
     return bool(_get("PRBLM_BUILDER_PAGE_TYPE", True))
+
+
+def preview_from_page():
+    """Previews inside the site's real rendered page (``True``; 2.1): its ``<head>``,
+    ``<html>`` / ``<body>`` attributes, the elements around the StreamField and its header
+    and footer — instead of ``PRBLM_BUILDER_PREVIEW_CSS`` / ``_JS`` / ``_BODY_CLASS`` and
+    the header / footer templates. Default ``False``. Per site: ``"from_page"``."""
+    return bool(_get("PRBLM_BUILDER_PREVIEW_FROM_PAGE", False))
+
+
+def _selector_setting(name):
+    value = _get(name, None)
+    return None if value is None else str(value).strip()
+
+
+def header_selector():
+    """With ``PRBLM_BUILDER_PREVIEW_FROM_PAGE``: a CSS selector for the site header in the
+    rendered page (``None`` = the page's top-level ``<header>``; ``""`` = no header).
+    Per site: ``"header_selector"``."""
+    return _selector_setting("PRBLM_BUILDER_HEADER_SELECTOR")
+
+
+def footer_selector():
+    """Like ``header_selector``, for the footer (``None`` = the page's last top-level
+    ``<footer>``). Per site: ``"footer_selector"``."""
+    return _selector_setting("PRBLM_BUILDER_FOOTER_SELECTOR")
