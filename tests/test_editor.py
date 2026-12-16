@@ -400,3 +400,29 @@ class BuilderLookTests(TestCase):
         css = self.css()
         self.assertIn(".pb-pagetab .w-panel__header{margin-inline-start:0 !important;transform:none !important", css)
         self.assertIn(".pb-pagetab:has(.w-field__comment-button){padding-inline-end:32px}", css)
+
+
+class NoBuilderNoteTests(TestCase):
+    """2.1 (D2): page types without the builder say so at the top of their editor."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.client.force_login(get_user_model().objects.create_superuser("nb", "nb@example.com", "pw"))
+
+    def test_note_with_reason(self):
+        from wagtail.models import Page
+
+        from tests.testapp.models import RichBodyPage
+        page = Page.objects.get(depth=1).add_child(instance=RichBodyPage(title="Rich", slug="rich-nb"))
+        html = self.client.get(editor_url(page)).content.decode()
+        self.assertIn("This page type has no sections, so it uses Wagtail's normal form.", html)
+        self.assertIn("its “body” field is a rich text field, not a StreamField", html)
+        self.assertIn('name="title"', html)            # the form itself is untouched
+
+    def test_no_note_on_builder_pages(self):
+        from wagtail.models import Page
+
+        from tests.testapp.models import StandardPage
+        page = Page.objects.get(depth=1).add_child(instance=StandardPage(title="Std", slug="std-nb"))
+        html = self.client.get(editor_url(page)).content.decode()
+        self.assertNotIn("pb-no-builder", html)

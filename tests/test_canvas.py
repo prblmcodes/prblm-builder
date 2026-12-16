@@ -296,7 +296,8 @@ class CanvasShowsFullTextTests(TestCase):
         from pathlib import Path
         root = Path(__file__).resolve().parent.parent / "prblm_builder" / "templates" / "prblm_builder"
         self.assertIn("&trim=1", (root / "layout_panel.html").read_text())
-        self.assertIn("&demo=1&trim=1", (root / "demo.html").read_text())
+        # The Block library's card URLs are built in the view (model + field + block).
+        self.assertIn("&demo=1&trim=1", (root.parent.parent / "views.py").read_text())
 
 
 class ChromeHeightWiringTests(TestCase):

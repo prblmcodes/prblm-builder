@@ -224,32 +224,105 @@ def _library_sources():
             yield model, name, stream_block
 
 
-def library_blocks():
-    """``{(name, is_builtin): block}`` for every previewable block the Block library
-    lists. Keyed by name *and* kind, so a site block called ``hero`` and the built-in
-    ``hero`` (used on different page types) both appear. The same block used on several
-    page types under different names (see ``block_key``) is listed once, under the first
-    name found."""
-    return {k: block for k, (block, _origin) in _library_found().items()}
+def model_label(model):
+    """``"app_label.ModelName"`` for a model."""
+    return f"{model._meta.app_label}.{model.__name__}"
 
 
-def _library_found():
-    found, seen = {}, set()
-    for model, field, stream_block in _library_sources():
+def library_entries():
+    """Every block the Block library lists, one entry per block (``block_key``: its class,
+    or its name for Wagtail's generic blocks) — so two different blocks that share a name
+    on different page types (``hero_section`` on Home and on a project index) are both
+    listed. ``[{"key", "name", "block", "builtin", "models": [(model, name), …],
+    "origin", "clash"}]`` in discovery order; ``models`` are the page types whose field
+    offers the block (under the name each one gives it); ``clash`` is True when another
+    entry of the same kind has the same name."""
+    entries, by_key = [], {}
+    for model, _field, stream_block in _library_sources():
         for name, block in stream_block.child_blocks.items():
-            key = block_key(name, block)
-            if key in seen or not previewable(name, block):
+            if not previewable(name, block):
                 continue
-            seen.add(key)
-            origin = f"{model._meta.app_label} · {model._meta.verbose_name}"
-            found.setdefault((name, is_builtin(block)), (block, origin))
-    return found
+            key = block_key(name, block)
+            entry = by_key.get(key)
+            if entry is None:
+                entry = by_key[key] = {
+                    "key": key, "name": name, "block": block, "builtin": is_builtin(block),
+                    "models": [], "clash": False,
+                    "origin": f"{model._meta.app_label} · {model._meta.verbose_name}"}
+                entries.append(entry)
+            if all(m is not model for m, _n in entry["models"]):
+                entry["models"].append((model, name))
+    same_name = {}
+    for e in entries:
+        same_name.setdefault((e["name"], e["builtin"]), []).append(e)
+    for group in same_name.values():
+        if len(group) > 1:
+            for e in group:
+                e["clash"] = True
+    return entries
+
+
+def entry_id(entry):
+    """A unique id for a library entry (card anchors): its name, plus its class when
+    another block of the same kind has the same name."""
+    from django.utils.text import slugify
+    base = ("builtin-" if entry["builtin"] else "") + entry["name"]
+    if entry["clash"]:
+        base += "--" + slugify(type(entry["block"]).__name__)
+    return base
+
+
+def library_blocks():
+    """``{(name, is_builtin): block}`` — the first Block library block of each name (see
+    ``library_entries`` for all of them, also blocks that share a name)."""
+    out = {}
+    for e in library_entries():
+        out.setdefault((e["name"], e["builtin"]), e["block"])
+    return out
 
 
 def library_origins():
     """``{(name, is_builtin): "app · Model"}`` — where each Block library entry comes from
     (shown with ``PRBLM_BUILDER_LIBRARY_SCOPE = "all"``, where names repeat across apps)."""
-    return {k: origin for k, (_block, origin) in _library_found().items()}
+    out = {}
+    for e in library_entries():
+        out.setdefault((e["name"], e["builtin"]), e["origin"])
+    return out
+
+
+def pages_without_builder():
+    """``[(model, reason)]`` for the page types that don't get the builder, with the
+    reason for developers (see ``without_builder_reason``), sorted by name."""
+    enabled = set(enabled_page_models())
+    out = []
+    for model in django_apps.get_models():
+        if not issubclass(model, Page) or model is Page or model in enabled:
+            continue
+        out.append((model, without_builder_reason(model)))
+    out.sort(key=lambda t: str(t[0]._meta.verbose_name).lower())
+    return out
+
+
+def without_builder_reason(model):
+    """Why ``model`` has no builder, in words for developers (``""`` if it has one)."""
+    names = cfg.field_names()
+    if target_field_name(model) is not None:
+        configured = cfg.page_models()
+        if configured is not None and model_label(model) not in configured:
+            return "it isn't listed in PRBLM_BUILDER_PAGE_MODELS"
+        return ""
+    from wagtail.fields import RichTextField
+    fields = {f.name: f for f in model._meta.get_fields() if getattr(f, "concrete", False)}
+    for n in names:
+        f = fields.get(n)
+        if f is not None:
+            kind = "a rich text field" if isinstance(f, RichTextField) else f"a {f.get_internal_type()}"
+            return f"its “{n}” field is {kind}, not a StreamField"
+    streams = [f.name for f in _streamfields(model)]
+    if streams:
+        return (f"its StreamField ({', '.join(streams)}) isn't named in "
+                f"PRBLM_BUILDER_FIELD_NAMES (now: {', '.join(names)})")
+    return "it has no StreamField"
 
 
 def all_blocks():

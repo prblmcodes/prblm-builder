@@ -69,3 +69,39 @@ class RestrictedHome(Page):
     """A home page type that only allows certain children (like many real sites)."""
 
     subpage_types = ["testapp.StandardPage"]
+
+
+# 2.1: two page types that give the same name to different blocks (the Block library
+# lists both), and page types without the builder (listed with the reason why).
+from wagtail.fields import RichTextField  # noqa: E402
+
+from .blocks import HomeHeroBlock, InnerHeroBlock, ProseBlock  # noqa: E402
+
+
+class ClashHomePage(Page):
+    body = StreamField([("hero_section", HomeHeroBlock())], blank=True)
+    content_panels = Page.content_panels + [FieldPanel("body")]
+
+
+class ClashIndexPage(Page):
+    body = StreamField([("hero_section", InnerHeroBlock())], blank=True)
+    content_panels = Page.content_panels + [FieldPanel("body")]
+
+
+class RichBodyPage(Page):
+    body = RichTextField(blank=True)
+    content_panels = Page.content_panels + [FieldPanel("body")]
+
+
+class HeroOnlyPage(Page):
+    hero = StreamField([("hero_section", InnerHeroBlock())], blank=True)
+    content_panels = Page.content_panels + [FieldPanel("hero")]
+
+
+class ShellPage(Page):
+    """A page whose template carries the site's look: inline fonts in <head>, a header
+    and footer written into the page, and a column around the sections (real-page
+    previews, 2.1)."""
+
+    body = StreamField([("prose", ProseBlock()), ("hero_section", HomeHeroBlock())], blank=True)
+    content_panels = Page.content_panels + [FieldPanel("body")]

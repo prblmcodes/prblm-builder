@@ -451,18 +451,28 @@ def _theme_class(request):
     return f"w-theme-{theme} w-contrast-{contrast}"
 
 
+def _library_model(entry, pages):
+    """``(model, name)``: the page type a Block library card previews its block on — the
+    one with the most published pages using it (ties: the first found)."""
+    counts = {}
+    for p in pages:
+        counts[type(p)] = counts.get(type(p), 0) + 1
+    best = max(entry["models"], key=lambda mn: counts.get(mn[0], 0))
+    return best
+
+
 def demo(request):
     """The block library — every previewable block in the project, grouped, each with
     a live demo preview (same content engine as the builder). Admin-only via the URL."""
     if not cfg.demo_enabled():
         raise Http404("The block library is disabled (PRBLM_BUILDER_DEMO).")
-    from django.utils.text import slugify
+    from django.utils.text import capfirst, slugify
 
     from . import demo as demo_mod
     from . import sites
     groups, unpreviewable, kinds = [], [], []
-    sections = registry.library_sections()
-    origins = registry.library_origins() if cfg.library_scope() == "all" else {}
+    entries = registry.library_entries()
+    scope_all = cfg.library_scope() == "all"
     # Several sites: the switcher picks whose CSS previews use AND whose pages count in
     # "Used on N pages" ("all" = every site, default preview styles).
     site_choices = sites.choices()
@@ -475,38 +485,63 @@ def demo(request):
         if site_host != sites.ALL:
             from wagtail.models import Site
             usage_site = Site.objects.filter(hostname=site_host).first()
-    for kind, kind_groups in sections:
+    site_param = f"&site={site_host}" if site_host and site_host != sites.ALL else ""
+    page_types = {}
+    by_kind = {registry.KIND_BUILTIN: [], registry.KIND_SITE: []}
+    for e in entries:
+        by_kind[registry.KIND_BUILTIN if e["builtin"] else registry.KIND_SITE].append(e)
+    for kind in (registry.KIND_BUILTIN, registry.KIND_SITE):
+        kind_entries = by_kind[kind]
+        if not kind_entries:
+            continue
+        lookup = {id(e["block"]): e for e in kind_entries}
+        kind_groups = registry._group((e["name"], e["block"]) for e in kind_entries)
         kind_groups = registry.order_by_usage(
             kind_groups, lambda n, b: len(demo_mod.usage(n, b, usage_site)))
         kkey = registry.KIND_KEYS[kind]
         kind_entry = {"kind": kind, "key": kkey, "short": registry.KIND_SHORT[kind], "groups": []}
         for g, items in kind_groups:
             ok = []
-            builtin = kind == registry.KIND_BUILTIN
             for name, block, label in items:
+                e = lookup[id(block)]
+                if e["clash"]:
+                    label = f"{label} ({type(block).__name__})"
                 problem = _preview_problem(name, block, request)
                 if problem:
                     unpreviewable.append({"name": name, "label": label, "reason": problem})
-                else:
-                    pages = demo_mod.usage(name, block, usage_site)
-                    src_kind, src_page = demo_mod.source(block, name)
-                    ok.append({"name": name, "label": label, "builtin": builtin,
-                               "description": registry.block_description(block),
-                               "origin": origins.get((name, builtin), ""),
-                               "source": src_kind,
-                               "source_page": {"title": src_page.title,
-                                               "url": reverse("wagtailadmin_pages:edit", args=[src_page.pk])}
-                               if src_page is not None else None,
-                               "used": len(pages),
-                               "pages": [{"title": p.title,
-                                          "url": reverse("wagtailadmin_pages:edit", args=[p.pk])}
-                                         for p in pages[:12]]})
+                    continue
+                pages = demo_mod.usage(name, block, usage_site)
+                src_kind, src_page = demo_mod.source(block, name)
+                model, model_name = _library_model(e, pages)
+                for m, _n in e["models"]:
+                    page_types[registry.model_label(m)] = str(m._meta.verbose_name)
+                field = registry.target_field_name(model) if not scope_all else None
+                if field is None:
+                    field = next((f.name for f in registry._streamfields(model)
+                                  if model_name in f.stream_block.child_blocks), "")
+                ok.append({"name": name, "label": label, "builtin": e["builtin"],
+                           "id": registry.entry_id(e),
+                           "description": registry.block_description(block),
+                           "origin": e["origin"] if scope_all else "",
+                           "source": src_kind,
+                           "source_page": {"title": src_page.title,
+                                           "url": reverse("wagtailadmin_pages:edit", args=[src_page.pk])}
+                           if src_page is not None else None,
+                           "used": len(pages),
+                           "pages": [{"title": p.title,
+                                      "url": reverse("wagtailadmin_pages:edit", args=[p.pk])}
+                                     for p in pages[:12]],
+                           "added_on": [capfirst(str(m._meta.verbose_name)) for m, _n in e["models"]],
+                           "models": " ".join(registry.model_label(m) for m, _n in e["models"]),
+                           "src": (f"?model={registry.model_label(model)}&field={field}"
+                                   f"&block={model_name}&demo=1&trim=1{site_param}")})
             if ok:
                 entry = {"kind": kind, "group": g, "key": f"{kkey}:{slugify(g)}", "blocks": ok}
                 groups.append(entry)
                 kind_entry["groups"].append(entry)
         if kind_entry["groups"]:
             kinds.append(kind_entry)
+    sections = [k for k in by_kind if by_kind[k]]
     return render(request, "prblm_builder/demo.html", {
         "theme_class": _theme_class(request),
         "groups": groups,
@@ -521,11 +556,32 @@ def demo(request):
         "site_tabs": len(site_choices) - 1 <= sites.SITE_TABS_MAX,
         "admin_home": reverse("wagtailadmin_home"),
         "site": site_host,
-        "site_param": f"&site={site_host}" if site_host and site_host != sites.ALL else "",
+        "site_param": site_param,
+        "page_types": sorted(page_types.items(), key=lambda kv: kv[1].lower()),
+        "without_builder": [{"label": str(m._meta.verbose_name), "model": registry.model_label(m),
+                             "reason": reason} for m, reason in registry.pages_without_builder()],
         "site_label": dict(site_choices).get(site_host, "") if site_choices else "",
         "site_scoped": usage_site is not None,
         "canvas_height": cfg.canvas_height(),
     })
+
+
+# ----------------------------------------------------------------- block preview (iframe body)
+def _preview_field(model, request):
+    """``(field_name, stream_block)`` a preview is about: the model's builder field, or a
+    StreamField named by ``?field=`` (the Block library, which also lists page types and
+    fields without the builder with ``PRBLM_BUILDER_LIBRARY_SCOPE = "all"``)."""
+    from wagtail.fields import StreamField
+    wanted = request.GET.get("field")
+    if wanted:
+        try:
+            field = model._meta.get_field(wanted)
+        except Exception:
+            raise Http404("Unknown field.")
+        if not isinstance(field, StreamField):
+            raise Http404("Not a StreamField.")
+        return wanted, field.stream_block
+    return registry.stream_block_for(model)
 
 
 # ----------------------------------------------------------------- block preview (iframe body)
@@ -535,7 +591,9 @@ def preview(request):
     """Render one block for a canvas / Block library frame.
 
     ``GET  ?page=<id>|model=<app.Model>&block=<name>`` → demo content of that block
-    (``&trim=1`` shortens long text, for thumbnails); without page/model the block is
+    (``&trim=1`` shortens long text, for thumbnails; ``&field=<name>`` picks another of the
+    model's StreamFields — the Block library names model, field and block, so blocks
+    that share a name on different page types are told apart); without page/model the block is
     found anywhere in the project (Block library, ``&builtin=1`` for the built-in one).
     ``POST ?page=<id>|model=<app.Model>`` with one section's form fields (renumbered as
     the field's only section, ``<field>-count=1``) → that section as it is in the editor
@@ -552,7 +610,7 @@ def preview(request):
         # Nothing to show → an empty frame (the canvas hides it), not an error page.
         return HttpResponse(previews.frame("" if _is_blank(html) else html, request, page=page))
 
-    field_name, stream_block = registry.stream_block_for(model) if model else (None, None)
+    field_name, stream_block = _preview_field(model, request) if model else (None, None)
     if request.method == "POST":
         if stream_block is None:
             raise Http404("No page or model given.")

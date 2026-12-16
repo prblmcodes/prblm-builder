@@ -1,0 +1,22 @@
+{% load wagtailcore_tags %}<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>{{ page.title }}</title>
+<link rel="stylesheet" href="/static/css/site.css">
+<style>@font-face{font-family:Outfit;src:url(/static/fonts/outfit.woff2)}</style>
+<script src="/static/js/head.js"></script>
+</head>
+<body class="antialiased font-sans" x-data="{ open: false }">
+<a class="skip" href="#main">Skip</a>
+<header class="site-header">Site header for {{ page.title }}</header>
+<main id="main">
+<h1>{{ page.title }}</h1>
+<div class="container max-w-screen-md">
+{% for block in page.body %}{% if block.block_type == "hero_section" %}<div class="full">{% include_block block %}</div>{% else %}{% include_block block %}{% endif %}{% endfor %}
+</div>
+</main>
+<footer class="site-footer">Site footer</footer>
+<script src="/static/js/site.js"></script>
+</body>
+</html>

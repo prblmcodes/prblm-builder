@@ -241,3 +241,72 @@ class LibraryPageThemeTests(TestCase):
         profile.save()
         html = self.client.get(reverse("prblm_builder:demo")).content.decode()
         self.assertIn('class="w-theme-dark', html)
+
+
+class SameNameDifferentBlocksTests(TestCase):
+    """2.1 (C1): two page types give the same name to different blocks — both are listed,
+    told apart by their class, and each card previews its own block."""
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("sn", "sn@example.com", "pw"))
+
+    def test_registry_lists_both(self):
+        entries = [e for e in registry.library_entries() if e["name"] == "hero_section"]
+        classes = sorted(type(e["block"]).__name__ for e in entries)
+        self.assertEqual(classes, ["HomeHeroBlock", "InnerHeroBlock"])
+        self.assertTrue(all(e["clash"] for e in entries))
+        self.assertEqual(len({registry.entry_id(e) for e in entries}), 2)
+
+    def test_library_shows_two_cards_with_class_names(self):
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn("Hero Section (HomeHeroBlock)", html)
+        self.assertIn("Hero Section (InnerHeroBlock)", html)
+        self.assertIn('id="bl-hero_section--homeheroblock"', html)
+        self.assertIn('id="bl-hero_section--innerheroblock"', html)
+        self.assertIn("?model=testapp.ClashIndexPage&amp;field=body&amp;block=hero_section", html)
+
+    def test_each_card_previews_its_own_block(self):
+        url = reverse("prblm_builder:preview")
+        home = self.client.get(url + "?model=testapp.ClashHomePage&field=body&block=hero_section&demo=1").content.decode()
+        inner = self.client.get(url + "?model=testapp.ClashIndexPage&field=body&block=hero_section&demo=1").content.decode()
+        self.assertIn('class="home-hero"', home)
+        self.assertIn('class="inner-hero"', inner)
+
+    def test_field_must_be_a_streamfield(self):
+        url = reverse("prblm_builder:preview")
+        self.assertEqual(self.client.get(url + "?model=testapp.ClashHomePage&field=title&block=x").status_code, 404)
+        self.assertEqual(self.client.get(url + "?model=testapp.ClashHomePage&field=nope&block=x").status_code, 404)
+
+    def test_old_builtin_preview_urls_still_work(self):
+        url = reverse("prblm_builder:preview")
+        self.assertEqual(self.client.get(url + "?block=hero&demo=1&builtin=1").status_code, 200)
+
+
+class LibraryPageTypesTests(TestCase):
+    """2.1 (D1, D2): where each block can be added, a page-type filter, and the page types
+    that have no builder (with the reason)."""
+
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("pt", "pt@example.com", "pw"))
+
+    def test_can_be_added_on_and_filter(self):
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn("Can be added on: Clash index page", html)
+        self.assertIn('id="bl-ptype"', html)
+        self.assertIn('<option value="testapp.ClashIndexPage">Clash index page</option>', html)
+        self.assertIn('data-models="testapp.ClashIndexPage"', html)
+
+    def test_page_types_without_the_builder(self):
+        reasons = {registry.model_label(m): r for m, r in registry.pages_without_builder()}
+        self.assertEqual(reasons["testapp.RichBodyPage"], "its “body” field is a rich text field, not a StreamField")
+        self.assertIn("its StreamField (hero) isn't named in PRBLM_BUILDER_FIELD_NAMES", reasons["testapp.HeroOnlyPage"])
+        self.assertEqual(reasons["testapp.RestrictedHome"], "it has no StreamField")
+        self.assertNotIn("testapp.StandardPage", reasons)
+        html = self.client.get(reverse("prblm_builder:demo")).content.decode()
+        self.assertIn('id="bl-without-builder"', html)
+        self.assertIn("<code>testapp.RichBodyPage</code>", html)
+
+    @override_settings(PRBLM_BUILDER_PAGE_MODELS=["testapp.StandardPage"])
+    def test_left_out_by_page_models(self):
+        reasons = {registry.model_label(m): r for m, r in registry.pages_without_builder()}
+        self.assertEqual(reasons["testapp.ClashHomePage"], "it isn't listed in PRBLM_BUILDER_PAGE_MODELS")

@@ -107,6 +107,55 @@ def enable_model(model):
             pass
 
 
+NO_BUILDER_NOTE = (
+    '<p class="pb-no-builder"><strong>This page type has no sections, so it uses '
+    "Wagtail's normal form.</strong><br>For developers: {reason}. See the Block library's "
+    "list of page types without the builder.</p>")
+
+
+def note_model(model, reason):
+    """A page type without the builder: Wagtail's help box at the top of its first tab
+    says so, with the reason for developers — so editors know why some pages show the
+    canvas and others don't. Only Wagtail's usual tabbed editor is changed; any other
+    edit handler is left alone."""
+    from django.utils.html import escape
+    from wagtail.admin.panels import HelpPanel, ObjectList, TabbedInterface
+
+    existing = model.__dict__.get("edit_handler")
+    if existing is None:
+        inherited = getattr(model, "edit_handler", None)
+        if inherited is not None and getattr(inherited, "_prblm_made_for", None) is not None:
+            existing = getattr(inherited, "_prblm_base", None)
+        else:
+            existing = inherited
+    if getattr(existing, "_prblm_made_for", None) is model:
+        return
+    base = existing
+    if existing is None:
+        existing = TabbedInterface([
+            ObjectList(model.content_panels, heading="Content"),
+            ObjectList(model.promote_panels, heading="Promote"),
+            ObjectList(model.settings_panels, heading="Settings"),
+        ])
+    if not isinstance(existing, TabbedInterface) or not existing.children:
+        return
+    tabs = list(existing.children)
+    first = tabs[0]
+    if not isinstance(first, ObjectList):
+        return
+    help_panel = HelpPanel(content=NO_BUILDER_NOTE.format(reason=escape(reason)))
+    tabs[0] = type(first)(**{**first.clone_kwargs(), "children": [help_panel, *first.children]})
+    handler = type(existing)(**{**existing.clone_kwargs(), "children": tabs})
+    handler._prblm_made_for = model
+    handler._prblm_base = base
+    model.edit_handler = handler
+    for attr in ("_edit_handler", "get_edit_handler"):
+        try:
+            getattr(model, attr).cache_clear()
+        except Exception:
+            pass
+
+
 def autoenable():
     from . import registry
     try:
@@ -120,3 +169,13 @@ def autoenable():
         except Exception:
             logger.exception("prblm-builder: couldn't add the builder to %s", model.__name__)
             continue
+    try:
+        without = registry.pages_without_builder()
+    except Exception:
+        logger.exception("prblm-builder: couldn't list the page types without the builder")
+        return
+    for model, reason in without:
+        try:
+            note_model(model, reason)
+        except Exception:
+            logger.exception("prblm-builder: couldn't add the note to %s", model.__name__)

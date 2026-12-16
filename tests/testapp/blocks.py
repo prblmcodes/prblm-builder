@@ -22,3 +22,28 @@ class SettingsBannerBlock(BuilderSettingsMixin, blocks.StructBlock):
     class Meta:
         template = "testapp/blocks/banner.html"
         builder_settings = ["tone", "show_border", "not_a_field"]
+
+
+class HomeHeroBlock(blocks.StructBlock):
+    """Two different blocks that two page types both call ``hero_section`` (C1, 2.1)."""
+
+    title = blocks.CharBlock(default="Home hero")
+
+    class Meta:
+        template = "testapp/blocks/home_hero.html"
+
+
+class InnerHeroBlock(blocks.StructBlock):
+    title = blocks.CharBlock(default="Inner hero")
+
+    class Meta:
+        template = "testapp/blocks/inner_hero.html"
+
+
+class ProseBlock(blocks.StructBlock):
+    """A bare section that gets its column from the page template's wrapper."""
+
+    text = blocks.CharBlock(default="Prose text")
+
+    class Meta:
+        template = "testapp/blocks/prose.html"

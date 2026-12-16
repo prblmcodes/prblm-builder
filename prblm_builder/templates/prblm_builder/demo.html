@@ -39,6 +39,11 @@
     .bl-source a{color:var(--pb-link);font-weight:600}
     .bl-source-placeholder{color:var(--pb-warn-ink)}
     .bl-origin{font-size:11px;color:var(--pb-mute)}
+    .bl-card-where{flex-basis:100%;margin:0;font-size:12.5px;color:var(--pb-mute)}
+    .bl-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px}
+    .bl-ptype{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--pb-mute)}
+    .bl-ptype select{padding:6px 9px;border:1px solid var(--pb-line-strong);border-radius:8px;font:inherit;font-weight:400;font-size:13px;background:var(--pb-field);color:var(--pb-ink)}
+    .bl-skip-intro{margin:0;padding:0 14px 10px;font-size:12.5px;color:var(--pb-mute)}
     .bl-filter{display:inline-flex;gap:2px;margin:12px 0 0;padding:3px;background:var(--pb-soft);border-radius:9px}
     .bl-filter button{border:0;background:transparent;padding:6px 11px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:600;color:var(--pb-mute);cursor:pointer}
     .bl-filter button[aria-pressed="true"]{background:var(--pb-panel);color:var(--pb-ink);box-shadow:0 1px 3px rgba(20,20,40,.12)}
@@ -104,8 +109,8 @@
               <div class="pb-fold-head"><p class="nav-group-title">{{ group.group }}</p>{% include "prblm_builder/_fold_button.html" with key=group.key label=group.group %}</div>
               <div data-fold-body="{{ group.key }}">
               {% for b in group.blocks %}
-                <a class="nav-link" href="#bl-{% if b.builtin %}builtin-{% endif %}{{ b.name }}" data-target="bl-{% if b.builtin %}builtin-{% endif %}{{ b.name }}"
-                   data-used="{% if b.used %}1{% else %}0{% endif %}"
+                <a class="nav-link" href="#bl-{{ b.id }}" data-target="bl-{{ b.id }}"
+                   data-used="{% if b.used %}1{% else %}0{% endif %}" data-models="{{ b.models }}"
                    data-search="{{ b.label|lower }} {{ b.name }} {{ b.description|lower }}">{{ b.label }}</a>
               {% endfor %}
               </div>
@@ -137,11 +142,21 @@
       {% endif %}
       <div class="bl-head">
         <h2>Block library</h2>
-        <p>{{ total }} section{{ total|pluralize }} you can drop onto a page — shown with demo content. Add them on a page from the builder in the page editor's <strong>Content</strong> tab.</p>
+        <p>{{ total }} section{{ total|pluralize }} you can drop onto a page — shown with demo content. Add them on a page from the builder in the page editor's <strong>Content</strong> tab. Each section says which page types it can be added on.</p>
+        <div class="bl-filters">
         <div class="bl-filter" role="group" aria-label="Show">
           <button type="button" data-filter="all" aria-pressed="true">All</button>
           <button type="button" data-filter="used" aria-pressed="false">Used on pages</button>
           <button type="button" data-filter="unused" aria-pressed="false">Not used yet</button>
+        </div>
+        {% if page_types|length > 1 %}
+        <label class="bl-ptype"><span>Can be added on</span>
+          <select id="bl-ptype">
+            <option value="">Any page type</option>
+            {% for label, name in page_types %}<option value="{{ label }}">{{ name|capfirst }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
         </div>
       </div>
       {% for kind in kinds %}
@@ -152,11 +167,12 @@
           <div class="pb-fold-head bl-group-head"><h2 class="bl-group-title">{{ group.group }}</h2>{% include "prblm_builder/_fold_button.html" with key=group.key label=group.group %}</div>
           <div data-fold-body="{{ group.key }}">
           {% for b in group.blocks %}
-            <article class="bl-card" id="bl-{% if b.builtin %}builtin-{% endif %}{{ b.name }}" data-used="{% if b.used %}1{% else %}0{% endif %}"
+            <article class="bl-card" id="bl-{{ b.id }}" data-used="{% if b.used %}1{% else %}0{% endif %}" data-models="{{ b.models }}"
                      data-search="{{ b.label|lower }} {{ b.name }} {{ b.description|lower }}">
               <div class="bl-card-head">
                 <div class="bl-card-main"><h3>{{ b.label }}</h3><code>{{ b.name }}</code>{% if b.origin %}<span class="bl-origin">{{ b.origin }}</span>{% endif %}
-                  {% if b.description %}<p class="bl-card-desc">{{ b.description }}</p>{% endif %}</div>
+                  {% if b.description %}<p class="bl-card-desc">{{ b.description }}</p>{% endif %}
+                  {% if b.added_on %}<p class="bl-card-where">Can be added on: {{ b.added_on|join:", " }}</p>{% endif %}</div>
                 <div class="bl-card-side">
                 {% if b.used %}
                   <details class="bl-usage"><summary>Used on {{ b.used }} page{{ b.used|pluralize }}{% if site_scoped %} of this site{% endif %}</summary>
@@ -167,7 +183,7 @@
                 </div>
               </div>
               <div class="bl-frame-wrap"><iframe class="bl-frame" scrolling="no" loading="lazy" title="{{ b.label }}"
-                   data-src="{{ preview_url }}?block={{ b.name }}&demo=1&trim=1{% if b.builtin %}&builtin=1{% endif %}{{ site_param }}"></iframe></div>
+                   data-src="{{ preview_url }}{{ b.src }}"></iframe></div>
               <p class="bl-source bl-source-{{ b.source }}">
                 {% if b.source == "builtin" %}Built-in example
                 {% elif b.source == "preview" %}Example written in the block's code{% if b.source_page %}, with the rest from: <a href="{{ b.source_page.url }}" target="_blank" rel="noopener">{{ b.source_page.title }}</a>{% endif %}
@@ -193,6 +209,20 @@
             These still appear in the builder's list of sections. To hide one, add <code>builder = False</code>
             to the block's <code>Meta</code>, or list it in <code>PRBLM_BUILDER_EXCLUDE_BLOCKS</code>.
           </p>
+        </details>
+      {% endif %}
+      {% if without_builder %}
+        <details class="bl-skip" id="bl-without-builder">
+          <summary>{{ without_builder|length }} page type{{ without_builder|pluralize }} without the builder</summary>
+          <p class="bl-skip-intro">These page types have no sections to build, so their editor shows Wagtail's normal form.</p>
+          <ul>
+            {% for t in without_builder %}
+              <li><strong>{{ t.label|capfirst }}</strong> <code>{{ t.model }}</code> — {{ t.reason }}</li>
+            {% endfor %}
+          </ul>
+          <p class="bl-skip-intro">For developers: the builder takes the first StreamField named in
+            <code>PRBLM_BUILDER_FIELD_NAMES</code> (default <code>body</code>), on the page types in
+            <code>PRBLM_BUILDER_PAGE_MODELS</code> (default: all).</p>
         </details>
       {% endif %}
       <p class="no-results" id="bl-none" style="display:none;padding:50px;text-align:center;color:var(--pb-mute)">No sections match your search.</p>
@@ -227,11 +257,14 @@
       db.forEach(function(b){ b.addEventListener("click", function(){ db.forEach(function(x){x.classList.remove("active");}); b.classList.add("active"); main.setAttribute("data-device", b.dataset.device); setTimeout(function(){ main.querySelectorAll(".bl-frame").forEach(fit); },240); }); });
       /* search + used / not used filter */
       var s=document.getElementById("bl-search"), none=document.getElementById("bl-none"), filter="all", kind="all";
+      var ptype=document.getElementById("bl-ptype");
       var pills=document.querySelector("[data-kind-filter]");
       function shows(el, q){ var used = el.dataset.used === "1";
-        return (!q || el.dataset.search.indexOf(q) !== -1) && (filter === "all" || (filter === "used") === used); }
+        var pt = ptype ? ptype.value : "";
+        return (!q || el.dataset.search.indexOf(q) !== -1) && (filter === "all" || (filter === "used") === used)
+          && (!pt || (" " + el.dataset.models + " ").indexOf(" " + pt + " ") !== -1); }
       function apply(){ var q=s ? s.value.trim().toLowerCase() : "", any=false;
-        document.body.classList.toggle("pb-searching", !!q || filter !== "all");
+        document.body.classList.toggle("pb-searching", !!q || filter !== "all" || !!(ptype && ptype.value));
         // A kind pill narrows the list; a search always looks through every kind.
         document.querySelectorAll("[data-kind-block]").forEach(function(b){ b.style.display = (q || kind === "all" || b.dataset.kindBlock === kind) ? "" : "none"; });
         if(pills) pills.classList.toggle("pb-kinds-search", !!q);
@@ -241,6 +274,7 @@
         none.textContent = q ? "No sections match your search." : "No sections here.";
         none.style.display=any?"none":"block"; setTimeout(function(){ main.querySelectorAll(".bl-frame").forEach(fit); },50); }
       if(s) s.addEventListener("input", apply);
+      if(ptype) ptype.addEventListener("change", apply);
       if(pills) pills.querySelectorAll("button").forEach(function(b){ b.addEventListener("click", function(){
         kind = b.dataset.kind;
         pills.querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
