@@ -1,6 +1,6 @@
 # Upgrading
 
-1. Change the version you install (e.g. `@v2.0.0` → `@v2.0.1` in `requirements.txt`, or
+1. Change the version you install (e.g. `@v2.0.1` → `@v2.1.0` in `requirements.txt`, or
    download the new release wheel) and install it.
 2. Run `python manage.py migrate` (and `collectstatic` in production).
 3. Restart the server. The plugin's CSS/JS are version-stamped, so browsers load the new
@@ -58,6 +58,18 @@ listed in the CHANGELOG and below.
 ## Notes per version
 
 What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
+
+**2.0 → 2.1** — nothing to do: no migrations, no setting changes; install and restart.
+- New, optional: `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` makes previews take the fonts, CSS,
+  scripts, page column, header and footer from your real page — you can then drop
+  `PRBLM_BUILDER_PREVIEW_CSS` / `_JS` / `_BODY_CLASS` and the header/footer template
+  settings (header/footer templates you keep still win). Check the Block library and a page
+  or two afterwards. Also new: `{"template": …}` entries in `PRBLM_BUILDER_PREVIEW_CSS`.
+- The Block library lists blocks that share a name on different page types separately
+  (labelled with their class) and says where each can be added; its card addresses changed
+  (not covered by the promise above).
+- Page types **without** the builder now show a short note at the top of their editor.
+- Install from the public repository with HTTPS — no SSH key or token needed any more.
 
 **2.0.0 → 2.0.1** — nothing to do. Optional: if a `prblm_builder_chrome_for_page` hook
 of yours returns the site's shared header/footer, wrap it in

@@ -161,6 +161,33 @@ Pure introspection, no site-specific code.
   DOM mutations (throttled). An empty header/footer frame collapses (`pb-chrome-empty`).
   The Block library uses the same measuring.
 
+### Previews from the real page — `pageshell.py` (2.1)
+- Opt-in `PRBLM_BUILDER_PREVIEW_FROM_PAGE` (per site `from_page`). `pageshell.get(request,
+  page, model)` → a `Shell` or `None` (mode off). Which page: the page being edited (its
+  draft); for a new page / a Block library card the newest published page of the type
+  (`page_for`), else an empty unsaved one.
+- `_render`: a shallow **copy** of the page gets a StreamValue with one child per block type
+  (default values); each child block's `render` is replaced *on the instance* for the
+  duration (under `_LOCK`, and gated by a `ContextVar`, so other threads rendering the same
+  block instances meanwhile are unaffected) by one that returns
+  `<template data-prblm-slot="name">`; then `page.make_preview_request(...)` (Wagtail's own
+  preview path, middleware included). The page's own exception is caught via
+  `got_request_exception` (else Wagtail's handler only gives "HTTP 500").
+- `parse` (BeautifulSoup — Wagtail depends on it; `select` via soupsieve): head links /
+  styles / scripts (no canonical / alternate / admin scripts), html/body attrs, per slot
+  the chain of ancestors up to `<body>` as opening/closing tags (so the wrapper can differ
+  per block type), header/footer by selector or guess (first `<header>` / last `<footer>`
+  not inside main / article / section / aside / nav), body scripts + `<svg>` sprites
+  outside header/footer; `<wagtail-userbar>` dropped.
+- `previews.shell_frame` builds the frame from it (section between the start/end markers,
+  so measuring is unchanged; wrapper gaps like `space-y` are deliberately not reproduced).
+  `chrome.html` order: page hook → header/footer template → real page → default hook.
+- Cached per (page, revision, last_published_at, selectors) for 5 minutes (`_CACHE`).
+  Failure → `Shell.error`: previews use the preview settings; the sidebar (Sections tab)
+  and the Block library name the error.
+- Without the mode, `stylesheet_drift` compares a real page's stylesheets with
+  `PRBLM_BUILDER_PREVIEW_CSS` for a Block library note.
+
 ### Demo content engine — `demo.py` (0.7)
 `demo.build(block, name, real=True) -> (value, page)`, used for new sections
 (`layout.new_block_value`), canvas / thumbnail / library previews and the ⚙ defaults.
@@ -545,6 +572,24 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   reload. Gotcha: the builder is `inert` while the dialog is open, and inert elements are
   skipped by `elementsFromPoint` — the wheel-over-backdrop scrolling matches the canvas /
   sidebar by their rectangles instead.
+- **2.1.0 — a second site report (settings only, no site code).** On a Tailwind + Alpine
+  site whose fonts are inlined with `{% include %}` in `base.html`, whose prose blocks get
+  their column from the page template and whose header/footer are written into
+  `base.html`, settings alone couldn't make the canvas match. Decided in an interview
+  (`docs/plans/v2.1.0.md`): an **opt-in** real-page mode (`PRBLM_BUILDER_PREVIEW_FROM_PAGE`,
+  off by default to keep the 2.x promise), header/footer guessed with selector overrides,
+  editor = latest draft rendered once, library = newest published page of the type used
+  most, failures fall back and say so; plus a `{"template": …}` CSS entry and a drift note
+  for sites without the mode. Block library bug: blocks were keyed by name, so two
+  different `hero_section` blocks on two page types showed as one — now one entry per
+  `block_key` (`registry.library_entries`), clashing names labelled with the class, card
+  URLs naming model + field + block. Also "Can be added on" + a page-type filter, and the
+  page types without the builder (Block library list + a `HelpPanel` at the top of their
+  editor, `integration.note_model`; their handler is rebuilt with `clone_kwargs()` so the
+  site's tab options stay). Gotchas: rendering for the shell must not mutate the caller's
+  page (copy it); a page template error only reaches us through `got_request_exception`.
+  The "Page canvas" for pages without a StreamField (report item E) is planned for 2.2
+  (`docs/plans/v2.2.0.md`).
 - **2.0.1 — first site upgrade.** A site's report found: the image-field layout's
   `.chosen{display:flex}` beat Wagtail's `.chooser.blank .chosen{display:none}` (same
   specificity, loaded later) — scope such rules to `:not(.blank)`; the scrollbar fix
@@ -682,6 +727,11 @@ previews unstyled.
 | `PRBLM_BUILDER_REDUCE_MOTION` | `True` | Animations / transitions instant under `.prblm-canvas` (0.8) |
 | `PRBLM_BUILDER_CANVAS_OVERLAP` | `True` | Transparent header over the first section; negative-margin overlaps (0.9; per site `canvas_overlap`) |
 | `PRBLM_BUILDER_BLOCK_ORDER` | `"usage"` | Sidebar + library order: most used first, or `"alpha"` (0.9) |
+| `PRBLM_BUILDER_PREVIEW_FROM_PAGE` | `False` | Previews inside the real rendered page: its head, html/body attrs, StreamField wrapper per block type, body scripts, header/footer (2.1; per site `from_page`) |
+| `PRBLM_BUILDER_HEADER_SELECTOR` / `_FOOTER_SELECTOR` | `None` | With the mode: CSS selector of the header/footer in the rendered page; `None` = its top-level `<header>` / last `<footer>`, `""` = none (2.1; per site `header_selector` / `footer_selector`) |
+
+`PRBLM_BUILDER_PREVIEW_CSS` entries may also be `{"template": "fonts.css.html"}` (2.1): a
+template rendered with the request and printed inside `<style>`.
 
 Block-level options (not settings): `Meta.builder = False` (hide), `Meta.builder_settings =
 [...]` (⚙ panel, 0.5; the section dialog's Settings tab since 2.0), Wagtail's `preview_value` / `description` (0.5). Model attribute:
@@ -744,6 +794,7 @@ prblm_builder/                the installable app (what the wheel ships)
   demo.py            demo content field by field; real-content index (demo fields masked
                      field by field) + usage; placeholders; seeded records; source()
   previews.py        frame (shell or preview template), css/js tags, trim, is_unedited
+  pageshell.py       previews from the real rendered page (2.1): render with slots, parse
   sites.py           per-site preview settings (PRBLM_BUILDER_PREVIEW_SITES), Preview-as tabs
   compat.py          imports that differ between Wagtail versions (0.9)
   models.py          SeededSection (+ migrations: 0001, 0002 field_hashes)
@@ -832,3 +883,6 @@ block's default content into one HTML file and screenshotting it with headless C
 13. **Device widths on the canvas** — 1.x had code for tablet / mobile widths but no
     visible buttons for it (dead in the Layout tab); removed in 2.0. Could come back as a
     visible toggle if wanted.
+14. **Page canvas (optional)** — the whole page rendered, click a part to edit the field it
+    came from, for listed page types (also those without a StreamField). Planned for 2.2:
+    `docs/plans/v2.2.0.md`.

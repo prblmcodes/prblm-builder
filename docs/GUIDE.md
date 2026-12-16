@@ -9,7 +9,7 @@ minutes; then come back for what you need.
 3. [The Block library](#3-the-block-library)
 4. [Demo content](#4-demo-content) — `preview_value`, descriptions, where demo content comes from
 5. [Section settings](#5-section-settings)
-6. [Previews that match your site](#6-previews-that-match-your-site) — CSS, JS, preview template, several sites
+6. [Previews that match your site](#6-previews-that-match-your-site) — from the real page, CSS, JS, preview template, several sites
 7. [Built-in blocks (optional)](#7-built-in-blocks-optional) — 21 sections, Builder page, Theme, Headers & Footers
 8. [A complete setup for an existing site](#8-a-complete-setup-for-an-existing-site)
 9. [How it works](#9-how-it-works)
@@ -214,6 +214,16 @@ PRBLM_BUILDER_EXCLUDE_BLOCKS = ["core.blocks.links.LinkBlock"]     # class in co
 An entry that doesn't match anything is silently ignored (so a typo never breaks the
 admin) — if a block still shows up, check the entry against the table above.
 
+### Same name, different blocks
+
+Two page types may give the same name to different blocks — `hero_section` on the home
+page and `hero_section` on a project index, each its own class. The builder's palette only
+ever shows one page type's blocks, so nothing clashes there. The Block library lists
+**every** page type's blocks together, so it shows both, labelled with their class:
+"Hero section (HeroSectionBlock)" and "Hero section (InnerPageHeroBlock)". Each card says
+which page types it **can be added on**. (The same block *class* under different names on
+different page types is listed once.)
+
 Blocks that error or show nothing with demo content are listed in a collapsed
 **"Couldn't preview"** section at the bottom of the Block library, with the reason. They
 stay available in the palette — hide them with one of the options above if they
@@ -229,6 +239,16 @@ with a live preview, grouped into *Built-in blocks* and *Your site's blocks*. Ad
   with the reason (e.g. a required field the demo content can't fill).
 - **Filter** All / Used on pages / Not used yet; each card says (top right) which
   published pages use the block — handy for spotting blocks nobody uses.
+- **Can be added on:** each card lists the page types whose builder offers the block, and
+  the **Can be added on** dropdown shows only one page type's blocks.
+- **Page types without the builder** are listed at the bottom with the reason ("its body
+  field is a rich text field, not a StreamField", "it has no StreamField"…), so it's clear
+  why some pages show the canvas and others Wagtail's normal form.
+- **Notes about previews** at the top: with
+  [previews from the real page](#previews-from-the-real-page), page types whose page
+  couldn't be rendered (their cards use the settings instead); without it, stylesheets a
+  real page of yours loads that `PRBLM_BUILDER_PREVIEW_CSS` doesn't (or the other way
+  round) — a sign the settings went out of step with `base.html`.
 - **Where each example comes from** is written under its preview: **Example from:
   ⟨page⟩** (a link to that page's editor) when it shows real content from a published
   page; **Example written in the block's code** for a block's `preview_value`; **Built-in
@@ -356,6 +376,63 @@ small page. These options make that page behave like your real ones. For a step-
 walkthrough (preview template, several sites, Alpine, animations, analytics), see
 [PREVIEWS.md](PREVIEWS.md).
 
+### Sites whose header, footer or fonts live inside `base.html`
+
+Many sites write their header and footer straight into `base.html`, inline their fonts
+with `{% include %}`, and give prose blocks their column from the page template
+(`<div class="container">` around the StreamField). Then the settings below
+(`PRBLM_BUILDER_PREVIEW_CSS`, `_HEADER_TEMPLATE`…) can't reproduce the page on their own.
+Two ways to get a canvas that matches:
+
+| | Site code changes? | What you do |
+|---|---|---|
+| **[Previews from the real page](#previews-from-the-real-page)** | **None** — settings only | `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` |
+| [A preview template](#your-own-preview-template) | Yes: a new template, and `{% block %}`s around the header / footer in `base.html` | see [PREVIEWS.md](PREVIEWS.md) steps 1–2 |
+
+Start with the first; use a preview template only if you need finer control.
+
+### Previews from the real page
+
+```python
+PRBLM_BUILDER_PREVIEW_FROM_PAGE = True
+```
+
+Previews then take what they need from your **real page**, rendered as Wagtail's preview
+panel renders it — no template changes, and nothing to keep in step with `base.html`:
+
+- the `<head>`: stylesheets, inline `<style>` (fonts included), scripts;
+- the `<html>` and `<body>` attributes (classes, `x-data`, `data-theme`…);
+- the elements around the StreamField (`<main><div class="container max-w-screen-md">`),
+  so a section that gets its column from the page template sits in that column — per
+  block type, if the template wraps some blocks differently;
+- the header and footer: the page's first top-level `<header>` and last top-level
+  `<footer>` (not ones inside `<main>`, an article or a section). If yours are marked up
+  differently, point at them: `PRBLM_BUILDER_HEADER_SELECTOR = "#site-header"` (any CSS
+  selector; `""` for none), same for `_FOOTER_SELECTOR`. A
+  `prblm_builder_chrome_for_page` hook and `PRBLM_BUILDER_HEADER_TEMPLATE` /
+  `_FOOTER_TEMPLATE` still win when you've set them;
+- the scripts at the end of `<body>`, and inline SVG icon sprites.
+
+Which page is rendered: the page being edited (its latest draft, once when the editor
+opens — after changing its title or other Page-tab fields, reload to see them around the
+sections). A new page, and the Block library, use the newest published page of that type
+(the library: of the page type that uses the block most); with none published, a new
+empty page of that type.
+
+Good to know:
+
+- **Gaps between sections** that come from the wrapper (e.g. Tailwind's `space-y-10`) aren't
+  copied: each section's own margins count, as without the mode.
+- **If the page can't be rendered** (its template raises an error, or needs something a
+  preview doesn't have), previews use the settings below instead, and the builder's sidebar
+  (above the sections) and the Block library say so, with the error. The full traceback is
+  logged to the `prblm_builder` logger.
+- Your page's template sees `request.is_prblm_preview` (and Wagtail's `request.is_preview`),
+  so analytics can skip previews — see [PREVIEWS.md](PREVIEWS.md#keep-analytics-and-seo-tags-out-of-previews).
+- Per site: `"from_page": True` (and `"header_selector"` / `"footer_selector"`) in a
+  [`PRBLM_BUILDER_PREVIEW_SITES`](#several-sites) profile.
+- The rendered page is kept for a few minutes and re-rendered when the page changes.
+
 ### Scripts and stylesheets
 
 `PRBLM_BUILDER_PREVIEW_CSS` / `_JS` load in **list order** — CSS in `<head>`, scripts at the
@@ -369,6 +446,7 @@ PRBLM_BUILDER_PREVIEW_CSS = [
     {"href": "https://cdn.example.com/lib.css", "integrity": "sha384-…", "crossorigin": "anonymous"},
     {"href": "css/print.css", "media": "print"},
     {"inline": ".cookie-banner{display:none}"},            # preview-only tweaks
+    {"template": "fonts.css.html"},                        # CSS kept in a template
 ]
 PRBLM_BUILDER_PREVIEW_JS = [
     {"inline": "window.siteConfig = {lang: 'en'};"},        # runs before the files below
@@ -382,6 +460,13 @@ PRBLM_BUILDER_PREVIEW_JS = [
 Script options: `defer`, `async`, `nomodule`, `type`, `integrity`, `crossorigin`,
 `referrerpolicy`. Stylesheet options: `media`, `integrity`, `crossorigin`, `rel` (+ `as`
 for preloads).
+
+**CSS kept in a template** — e.g. `@font-face` rules your `base.html` inlines with
+`<style>{% include "fonts.css.html" %}</style>`, whose URLs use `{% static %}`:
+`{"template": "fonts.css.html"}` renders that template (with the request, so context
+processors work) and puts the result in a `<style>` in previews. A `<style>` element in the
+template itself is fine. (With [previews from the real page](#previews-from-the-real-page)
+you don't need this: the fonts come with the page's `<head>`.)
 
 ### Your own preview template
 
@@ -773,6 +858,8 @@ INSTALLED_APPS = [
     # … your apps, wagtail apps …
 ]
 
+# PRBLM_BUILDER_PREVIEW_FROM_PAGE = True             # 2. previews from your real page —
+#                                                     #    or set 2–3 by hand:
 PRBLM_BUILDER_PREVIEW_CSS = ["css/main.css"]          # 2. your compiled CSS (static path)
 PRBLM_BUILDER_PREVIEW_JS = ["js/core.js"]             #    scripts your blocks/header need
 # PRBLM_BUILDER_PREVIEW_BODY_CLASS = "…"              #    only if your <body> has classes
@@ -857,10 +944,13 @@ Good to know:
 - The builder, in the first tab (normally **Content**) of the editor of every enabled page
   type, and a **Block library** button in its header.
 - A **Page builder** section in the admin sidebar (Block library; with the built-in
-  blocks app also Theme, Headers, Footers). The plugin's version (e.g. "prblm-builder v2.0.1")
+  blocks app also Theme, Headers, Footers). The plugin's version (e.g. "prblm-builder v2.1.0")
   is at the foot of its menu — mention it when reporting a problem.
 - With the built-in blocks app: a **Snippets** menu (Headers and Footers are snippets), a
   **Builder page** type in *Add page*, and the **Theme** settings.
+- On page types **without** the builder: a short note at the top of their editor's first tab
+  ("This page type has no sections, so it uses Wagtail's normal form", with the reason for
+  developers).
 - A **Builder placeholders** image collection, only when demo content needs an image and no
   library image fits (`PRBLM_BUILDER_PLACEHOLDER_IMAGES = False` to never create it).
 - If your blocks have a `group`, Wagtail's own "Add block" menu is grouped the same way

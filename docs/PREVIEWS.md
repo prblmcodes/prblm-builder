@@ -6,6 +6,13 @@ behave like your real pages: same `<head>`, same fonts, same `<body>` state, per
 Allow 20–30 minutes for a typical project. Every step is optional — stop when the canvas
 matches.
 
+> **Try this first — no template changes:** `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` makes
+> previews take your `<head>`, `<body>` attributes, page column, header and footer from
+> your real rendered page (see the guide's
+> [Previews from the real page](GUIDE.md#previews-from-the-real-page)). The steps below are
+> for finer control, and some of them (the preview template, `{% block %}`s in
+> `base.html`) change your site's templates.
+
 All settings go in your Django settings file (the one with `INSTALLED_APPS`). Restart the
 server after changing them.
 

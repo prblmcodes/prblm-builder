@@ -8,12 +8,14 @@ prblm_builder/                  the installable Django app
   integration.py                puts the builder in the Content tab of every enabled page model
   panels.py                     LayoutBuilderPanel — the builder: canvas + the tab's other panels
   forms.py                      LayoutBuilderForm — on save, records which sections hold demo content
-  registry.py                   finds page models + blocks; palette/library lists; hiding rules
+  registry.py                   finds page models + blocks; palette/library lists (one entry per block
+                                class); page types without the builder; hiding rules
   demo.py                       demo content, field by field (preview_value → real → default → generated)
   cleanup.py                    removes demo-content records of deleted pages' sections
   management/commands/          prblm_builder_cleanup (leftover demo-content records)
   previews.py                   preview HTML frame, asset tags, trimming, "Not edited yet"
   sites.py                      per-site preview settings (PRBLM_BUILDER_PREVIEW_SITES)
+  pageshell.py                  previews from the real rendered page (PRBLM_BUILDER_PREVIEW_FROM_PAGE)
   compat.py                     imports that differ between Wagtail versions (7.0 – 8.x)
   models.py, migrations/        SeededSection — sections the plugin filled with demo content
   views.py                      builder_context (the panel), new_section, preview, demo (Block library)
@@ -46,13 +48,15 @@ prblm_builder/                  the installable Django app
     wagtail_hooks.py            Theme / Headers / Footers menu items, canvas header/footer
 tests/                          test project for this repo (not shipped)
   settings.py, urls.py          minimal Wagtail settings
-  testapp/                      StandardPage + edge-case blocks; BlocksPage (built-ins)
+  testapp/                      StandardPage + edge-case blocks; BlocksPage (built-ins); page types
+                                sharing a block name, without the builder, ShellPage (real-page previews)
   helpers.py                    shared test helpers (editor URLs, builder config, seeded sections)
   test_editor.py                the Content tab: editor setup, wiring, saving, copies, fallback
   test_canvas.py                section settings + swatches, copy & paste, drafts, frames, overlap
   test_demo_content.py          demo content chain, field by field, "Not edited yet"
   test_palette_and_library.py   palette groups / order / notes, Block library, source line
   test_previews.py              preview frames: site assets, template, per-site settings, errors
+  test_from_page.py             previews from the real page: head, wrapper, header/footer, failures, notes
   test_chrome.py                headers, footers, page options
   test_options.py               settings
   test_form_columns.py          two-column block forms

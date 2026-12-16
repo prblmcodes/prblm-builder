@@ -25,11 +25,10 @@ About ten minutes, on any Wagtail site.
 **1. Install** it in your project's virtual environment:
 
 ```bash
-pip install "prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v2.0.1"
+pip install "prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@v2.1.0"
 ```
 
-The repository is private: this uses your GitHub SSH key. (With an access token instead:
-`git+https://<token>@github.com/prblmcodes/prblm-builder.git@v2.0.1`.)
+No GitHub account or key needed: the repository is public.
 
 ```bash
 # check it installed:
@@ -37,8 +36,8 @@ python -c "import prblm_builder; print(prblm_builder.__version__)"
 ```
 
 Or download the wheel attached to the [GitHub release](https://github.com/prblmcodes/prblm-builder/releases)
-and `pip install prblm_builder-2.0.1-py3-none-any.whl`. To keep it installed, put the same
-`prblm-builder @ git+…@v2.0.1` line in `requirements.txt`.
+and `pip install prblm_builder-2.1.0-py3-none-any.whl`. To keep it installed, put the same
+`prblm-builder @ git+…@v2.1.0` line in `requirements.txt`.
 
 **2. Add it to `INSTALLED_APPS`** (your settings file, e.g. `<project>/settings/base.py`):
 
@@ -57,15 +56,27 @@ No URL changes needed — its admin pages register themselves through Wagtail ho
 python manage.py migrate
 ```
 
-**4. Make previews look like your site** — point them at your compiled CSS, and show your
-header and footer around the canvas. Paths are what you'd write in `{% static '…' %}` and
-`{% include '…' %}`:
+**4. Make previews look like your site.** The simplest way, with no change to your
+templates: let previews take your fonts, CSS, scripts, page column, header and footer from
+your real rendered page:
+
+```python
+PRBLM_BUILDER_PREVIEW_FROM_PAGE = True
+```
+
+Or set them by hand — your compiled CSS, and your header and footer as their own template
+files (paths as you'd write them in `{% static '…' %}` and `{% include '…' %}`):
 
 ```python
 PRBLM_BUILDER_PREVIEW_CSS = ["css/main.css"]                # core/static/css/main.css
 PRBLM_BUILDER_HEADER_TEMPLATE = "components/header.html"    # optional
 PRBLM_BUILDER_FOOTER_TEMPLATE = "components/footer.html"    # optional
 ```
+
+Settings are enough either way. Only the [preview template](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#your-own-preview-template)
+route (finer control, [PREVIEWS.md](https://github.com/prblmcodes/prblm-builder/blob/main/docs/PREVIEWS.md))
+asks you to change your templates. Header, footer or fonts written into `base.html`? See
+[this part of the guide](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#sites-whose-header-footer-or-fonts-live-inside-basehtml).
 
 **5. Try it:** restart the server and open any page in the Wagtail editor — the
 **Content** tab is the builder. Then open **Page builder → Block library** in the admin sidebar: it shows
@@ -97,27 +108,26 @@ Pick what you need — each links to its part of the [Feature guide](https://git
 
 Pin a release so every server installs the same version:
 
-- **From the git tag** — the server needs read access to the repository (a deploy key for
-  the SSH URL, or a token in the HTTPS URL):
+- **From the git tag** — the server needs to reach github.com:
 
   ```text
-  prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@v2.0.1
+  prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@v2.1.0
   ```
 
 - **From the release wheel** — every GitHub release has the wheel attached. Keep it in your
   project (e.g. `deploy/wheels/`); no GitHub access needed on the server:
 
   ```text
-  prblm-builder @ file:./deploy/wheels/prblm_builder-2.0.1-py3-none-any.whl
+  prblm-builder @ file:./deploy/wheels/prblm_builder-2.1.0-py3-none-any.whl
   ```
 
-  or `pip install --no-index --find-links deploy/wheels prblm-builder==2.0.1`.
+  or `pip install --no-index --find-links deploy/wheels prblm-builder==2.1.0`.
 
 After each upgrade run `python manage.py migrate` and `collectstatic`.
 
 ## Upgrading
 
-Change the version (e.g. `@v2.0.0` → `@v2.0.1`), reinstall, `migrate`, restart. If pip says the
+Change the version (e.g. `@v2.0.1` → `@v2.1.0`), reinstall, `migrate`, restart. If pip says the
 version is already installed, add `--force-reinstall --no-deps`. Every release within a
 major version is a drop-in upgrade — see [what stays stable](https://github.com/prblmcodes/prblm-builder/blob/main/docs/UPGRADING.md#versions-and-compatibility).
 Coming from 1.x? 2.0 merges the Layout and Content tabs into one editor — no code changes

@@ -1,5 +1,46 @@
 # Changelog
 
+## 2.1.0 — not released yet
+
+From a site tested with settings only (no template changes): previews can now come from
+the real page, and the Block library tells blocks and page types apart. No migrations,
+no setting changes needed — see [2.0 → 2.1](docs/UPGRADING.md#notes-per-version).
+
+**Added**
+- **Previews from the real page** (opt-in): `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` (per
+  site: `"from_page"`). Previews take the `<head>` (stylesheets, inline styles and fonts,
+  scripts), the `<html>` / `<body>` attributes, the elements around the StreamField (per
+  block type), the scripts at the end of `<body>` and the header and footer from the page
+  rendered as Wagtail's preview renders it — so fonts inlined in `base.html`, a page
+  template's column around prose sections, and headers / footers written into
+  `base.html` all show on the canvas, with no template changes. The editor uses the page
+  being edited (its latest draft); new pages and the Block library the newest published
+  page of the type. If the page can't be rendered, previews use the preview settings and
+  the builder's sidebar and the Block library say why.
+- `PRBLM_BUILDER_HEADER_SELECTOR` / `_FOOTER_SELECTOR` (per site `"header_selector"` /
+  `"footer_selector"`): where the header / footer are in the rendered page (default: its
+  top-level `<header>` / `<footer>`; `""` = none). A `prblm_builder_chrome_for_page` hook
+  and `PRBLM_BUILDER_HEADER_TEMPLATE` / `_FOOTER_TEMPLATE` still win.
+- `PRBLM_BUILDER_PREVIEW_CSS` entries can be `{"template": "fonts.css.html"}`: a template
+  of CSS (e.g. `@font-face` rules using `{% static %}`) rendered into a `<style>`.
+- **Block library:** each card says which page types it **can be added on**, with a page-type
+  filter; page types **without the builder** are listed with the reason; a note when a real
+  page loads other stylesheets than `PRBLM_BUILDER_PREVIEW_CSS` (without the real-page mode).
+- Page types without the builder say so at the top of their editor ("This page type has no
+  sections, so it uses Wagtail's normal form", with the reason for developers).
+
+**Fixed**
+- Two different blocks with the same name on different page types (e.g. `hero_section` on
+  the home page and on a project index) showed as one card in the Block library, the other
+  one never shown. Now each block has its own card, labelled with its class
+  ("Hero section (InnerPageHeroBlock)"), previewed on its own page type.
+
+**Docs**
+- The repository is public: install with a plain HTTPS URL, no SSH key or token.
+- New guide parts: sites whose header, footer or fonts live inside `base.html`; previews
+  from the real page; blocks with the same name. The quick start says which routes need
+  template changes (only the preview template).
+
 ## 2.0.1 — 2026-12-15
 
 Fixes from the first site upgraded to 2.0.

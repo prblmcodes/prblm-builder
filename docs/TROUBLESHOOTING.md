@@ -27,7 +27,8 @@ can't be previewed are listed at the bottom with the reason — and check the
 
 | Symptom | Likely cause / fix |
 |---|---|
-| No builder on a page type | Its StreamField isn't called `body` → set `PRBLM_BUILDER_FIELD_NAMES`, or check `PRBLM_BUILDER_PAGE_MODELS`. |
+| No builder on a page type | Its StreamField isn't called `body` → set `PRBLM_BUILDER_FIELD_NAMES`, or check `PRBLM_BUILDER_PAGE_MODELS`. The Block library lists every page type without the builder with the reason, and the page type's editor says so at the top. |
+| "This page type has no sections, so it uses Wagtail's normal form" at the top of an editor | That page type has no StreamField the builder builds on (e.g. its `body` is a rich text field). The "For developers" line says why. |
 | Where did the title (or another Content field) go? | The sidebar's **Page** tab: the page's fields that aren't sections. |
 | A red message: "The builder couldn't connect to this Wagtail version's section editor" | It couldn't find Wagtail's StreamField editor — usually a Wagtail version newer than this plugin supports. The sections are shown in Wagtail's own editor instead; edit and save them as usual, and check for a prblm-builder update. |
 | `/admin/page-builder/page/<id>/` opens the page editor | Expected: the builder is part of the page editor (its Content tab). |
@@ -44,6 +45,8 @@ can't be previewed are listed at the bottom with the reason — and check the
 | Symptom | Likely cause / fix |
 |---|---|
 | A block is missing from the palette | It has no `template`, or it's hidden (`builder = False`, `PRBLM_BUILDER_EXCLUDE_BLOCKS`, template prefix). |
+| The Block library shows the same name twice, e.g. "Hero section (HeroSectionBlock)" and "Hero section (InnerPageHeroBlock)" | Expected since 2.1: two page types give that name to different blocks. Each card says which page types it can be added on. |
+| A block from the library isn't in a page's palette | It's for other page types: see **Can be added on** on its card. |
 | A non-section block (link, button) shows up | It's a top-level option of a page `body` field → hide it with `builder = False` or `PRBLM_BUILDER_EXCLUDE_BLOCKS`. |
 | `PRBLM_BUILDER_EXCLUDE_BLOCKS` has no effect | You used a bare class name (`"LinkBlock"`) — use the StreamField name (`"link"`) or the full path (`"core.blocks.LinkBlock"`). See [Hiding a block](GUIDE.md#hiding-a-block). |
 | My blocks are all listed under "Other" | Give them a `group` (`class Meta: group = "Heroes"`) — see [Groups](GUIDE.md#groups). |
@@ -54,7 +57,14 @@ can't be previewed are listed at the bottom with the reason — and check the
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Previews are unstyled | `PRBLM_BUILDER_PREVIEW_CSS` not set or wrong path (relative to `static/`). |
+| Previews are unstyled | `PRBLM_BUILDER_PREVIEW_CSS` not set or wrong path (relative to `static/`) — or set `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` to take the CSS from your real page. |
+| Fonts missing in previews; `base.html` inlines them with `{% include %}` | `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True`, or add `{"template": "fonts.css.html"}` to `PRBLM_BUILDER_PREVIEW_CSS`. See [CSS kept in a template](GUIDE.md#scripts-and-stylesheets). |
+| Prose sections run the full width on the canvas; on the page they sit in a column | The column comes from your page template's wrapper → `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` puts sections inside it. |
+| No header / footer on the canvas: they're written into `base.html` | `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` takes them from the page; if they aren't top-level `<header>` / `<footer>`, set `PRBLM_BUILDER_HEADER_SELECTOR` / `_FOOTER_SELECTOR`. |
+| "Previews couldn't use the real page" above the sections, or in the Block library | Rendering the page for `PRBLM_BUILDER_PREVIEW_FROM_PAGE` failed (the error is shown, the traceback is in the `prblm_builder` log); previews use the preview settings meanwhile. Open the page itself or Wagtail's preview: the same error usually shows there. |
+| The real-page header is the wrong one (e.g. an article's) or missing | Set `PRBLM_BUILDER_HEADER_SELECTOR` to a CSS selector for it (`""` = none). |
+| "Previews may not look like the site" in the Block library | A real page of yours loads stylesheets `PRBLM_BUILDER_PREVIEW_CSS` doesn't (or the other way round): update the setting, or use `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True`. |
+| Gaps between sections differ from the page (Tailwind `space-y-…` on the wrapper) | Expected with the real-page mode too: only each section's own margins count. |
 | Fonts/colours differ from the site | Your CSS relies on `<body>` classes → set `PRBLM_BUILDER_PREVIEW_BODY_CLASS`. |
 | A section is blank or half-faded on the canvas | A scroll / entrance animation that never fires in a preview: add `.prblm-canvas .your-class{opacity:1 !important;transform:none !important}` — see [Animations](GUIDE.md#animations-and-scroll-effects). |
 | Clicking a link in a preview does nothing | Expected — previews don't navigate. Open the page itself (or Wagtail's preview) to follow links. |
@@ -105,6 +115,7 @@ Each row names the version that fixed it; on an older version, [upgrade](UPGRADI
 
 | Symptom | Likely cause / fix |
 |---|---|
+| The Block library shows one card for two different blocks that share a name | Fixed in 2.1.0. Upgrade. |
 | In the sidebar's **Page** tab, a folded panel can't be opened (no arrow to click) | Fixed in 2.0.1: the fold arrow sits in the panel's heading. Upgrade. |
 | An empty chooser (page, document, video…) in the section dialog shows an empty row stacked over **Choose…** | Fixed in 2.0.1. Upgrade. |
 | Page tab fields stick out past the sidebar on pages with comments | Fixed in 2.0.1. Upgrade. |

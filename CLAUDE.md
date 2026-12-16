@@ -26,10 +26,12 @@ neutral generated).
 - `prblm_builder/forms.py` — thin `LayoutBuilderForm`: on save records new demo sections
   (`_pb_seeded`) and untouched copies (`_pb_copies`) as `SeededSection`s ("Not edited yet"
   detection lives in `previews.is_unedited`).
-- `prblm_builder/registry.py` — finds models/blocks; palette + Block library lists; hiding
-  rules (`Meta: builder = False`, `PRBLM_BUILDER_EXCLUDE_BLOCKS`).
+- `prblm_builder/registry.py` — finds models/blocks; palette + Block library lists (one
+  library entry per block class, `library_entries`; names can clash across page types);
+  page types without the builder (`pages_without_builder`; their editor gets a note via
+  `integration.note_model`); hiding rules (`Meta: builder = False`, `PRBLM_BUILDER_EXCLUDE_BLOCKS`).
 - `prblm_builder/demo.py` — demo content, field by field (preview_value → real → default → generated, then `clean()`); `models.py` `SeededSection` records the plugin's own demo sections; `cleanup.py` removes a deleted page's records (pre_delete → on_commit) and backs `manage.py prblm_builder_cleanup`.
-- `prblm_builder/previews.py` — iframe frame (+ preview template, asset tags), trimming, "Not edited yet"; `sites.py` — per-site preview settings.
+- `prblm_builder/previews.py` — iframe frame (+ preview template, asset tags), trimming, "Not edited yet"; `sites.py` — per-site preview settings; `pageshell.py` — opt-in previews from the real rendered page (`PRBLM_BUILDER_PREVIEW_FROM_PAGE`, 2.1: renders the page with a slot per block type, takes head / attrs / wrapper / header / footer; cached; failure → preview settings + a note).
 - `prblm_builder/views.py` — `builder_context` (the panel's context + `pb-config` JSON) / `new_section` (Wagtail form state for a new or pasted section) / preview (GET demo, POST one section's current form fields) / demo; the old builder URLs redirect to the editor. Pages are saved only through Wagtail's edit form.
 - `prblm_builder/static/prblm_builder/builder.{js,css}` — the canvas, in the editor page itself (no outer iframe; CSS scoped to `.pb-root`): drives the StreamField, section previews via POST → `srcdoc`, the section dialog (Content / Settings tabs), undo/redo (layout snapshots + one step per field), overlap; `stream-hook.js` — finds the StreamField's JS object on every Wagtail (hooks telepath; `rootBlock` on 8.1); `frames.js` — measuring preview frames: margins, negative-margin overlaps, transparent headers (shared with the Block library); `fold.js` — foldable groups.
 - `prblm_builder/static/prblm_builder/library.css` — the Block library page's layout + light/dark colours (it's not an admin page and has no `.pb-root`; `views._theme_class` gives it the user's Wagtail theme classes). builder.css takes its colours from Wagtail's `--w-color-*` variables, so it follows the admin theme; previews keep the site's look.
@@ -37,7 +39,7 @@ neutral generated).
   (CSS does the layout; JS only marks unpaired fields; built-ins = `pbk-form` class, site
   blocks via `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` + `form-columns-site.css`; every block in
   the builder's section dialog via the `.pb-edit` rules).
-- `prblm_builder/chrome.py` — header/footer around the canvas (hooks → template setting → default).
+- `prblm_builder/chrome.py` — header/footer around the canvas (page hook → template setting → real page with `PREVIEW_FROM_PAGE` → default hook).
 - `prblm_builder/mixins.py` — `BuilderSettingsMixin` (section settings → Wagtail's settings area).
 - `prblm_builder/settings.py` — one reader per `PRBLM_BUILDER_*` setting (all optional).
   User-facing reference: `docs/SETTINGS.md`; dev table: history doc §6.
@@ -102,9 +104,10 @@ User docs: `README.md` = what it is + quick start (links are absolute GitHub URL
 also the package page); `docs/GUIDE.md` = every feature in order; `docs/SETTINGS.md`,
 `docs/TROUBLESHOOTING.md` (by topic), `docs/UPGRADING.md`, `docs/DEVELOPMENT.md`. Put new
 user-facing docs in the matching file, not the README.
-Latest release **v2.0.1** (2.0 = one editor), tagged on branch `merge-content-into-layout` — not merged into `main` yet, which is still v1.0.0 (plan in `docs/plans/v2.0.0.md`; earlier plans in `docs/plans/`). Preview setup guide for users: `docs/PREVIEWS.md`. Pushing a `v*` tag attaches the wheel to the GitHub release (`.github/workflows/release.yml`). Copy-paste usage examples:
+Latest release **v2.0.1** (2.0 = one editor), merged into `main` on 2026-12-16. **2.1.0**
+is built on branch `release-2.1`, not released yet (plan `docs/plans/v2.1.0.md`); 2.2.0 (optional Page canvas) is planned in `docs/plans/v2.2.0.md`. Earlier plans in `docs/plans/`. Preview setup guide for users: `docs/PREVIEWS.md`. Pushing a `v*` tag attaches the wheel to the GitHub release (`.github/workflows/release.yml`). Copy-paste usage examples:
 `docs/EXAMPLES.md` — its code lives in `tests/examples/` (keep them identical). Install in another project
-with `pip install "prblm-builder @ git+ssh://git@github.com/prblmcodes/prblm-builder.git@<tag or branch>"`.
+with `pip install "prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@<tag or branch>"` (the repo is public).
 Tests: `prblm_builder/tests/` (generic, shipped) + `tests/test_options.py` (needs the
 edge-case blocks in `tests/testapp`).
 Remaining roadmap in the history doc §9.

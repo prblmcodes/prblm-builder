@@ -290,3 +290,31 @@ class TemplateCssEntryTests(TestCase):
             out = previews._template_css("x.html")
         self.assertEqual(out.count("</"), 1)               # only the closing </style>
         self.assertTrue(out.endswith("</style>"))
+
+
+class FromPageSettingsTests(TestCase):
+    """2.1: the real-page settings and their per-site keys."""
+
+    def test_defaults(self):
+        self.assertFalse(cfg.preview_from_page())
+        self.assertIsNone(cfg.header_selector())
+        self.assertIsNone(cfg.footer_selector())
+
+    @override_settings(PRBLM_BUILDER_PREVIEW_FROM_PAGE=True, PRBLM_BUILDER_HEADER_SELECTOR=" #top ",
+                       PRBLM_BUILDER_FOOTER_SELECTOR="")
+    def test_set(self):
+        self.assertTrue(cfg.preview_from_page())
+        self.assertEqual(cfg.header_selector(), "#top")
+        self.assertEqual(cfg.footer_selector(), "")
+
+    def test_per_site(self):
+        from wagtail.models import Site
+
+        from prblm_builder import sites
+        site = Site.objects.get(is_default_site=True)
+        profile = {site.hostname: {"from_page": True, "header_selector": "body > header"}}
+        with self.settings(PRBLM_BUILDER_PREVIEW_SITES=profile):
+            conf = sites.config(site=site)
+        self.assertTrue(conf["from_page"])
+        self.assertEqual(conf["header_selector"], "body > header")
+        self.assertIsNone(conf["footer_selector"])
