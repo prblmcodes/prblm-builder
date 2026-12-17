@@ -704,3 +704,115 @@ def preview(request):
     html = _render_block_safe(block, value, request, src_page or page)
     return HttpResponse(previews.frame(html, request, page=page, shell=shell,
                                        block_type=block_name if model else None))
+
+
+# ----------------------------------------------------------------- the page canvas (2.2)
+def page_canvas_context(request, instance, parts):
+    """What the page canvas tab's template needs (``panels.PageCanvasPanel``)."""
+    model = type(instance)
+    if getattr(instance, "pk", None):
+        scope = f"page={instance.pk}"
+    else:
+        scope = f"model={_model_label(model)}"
+        match = getattr(request, "resolver_match", None) if request is not None else None
+        parent = match.kwargs.get("parent_page_id") if match else None
+        if parent:
+            scope += f"&parent={int(parent)}"
+    return {
+        "canvas_config": {
+            "render": f"{reverse('prblm_builder:page_canvas')}?{scope}",
+            "canvasWidth": cfg.canvas_width(),
+            "parts": {p["id"]: p["label"] for p in parts},
+        },
+        "demo_url": reverse("prblm_builder:demo") if cfg.demo_enabled() else "",
+        "admin_tweaks": cfg.admin_tweaks(),
+    }
+
+
+def _canvas_object(request):
+    """``(page, parent)`` for the page canvas: the page being edited (its draft) or a new
+    one under ``parent`` — with the user's permission checked, as Wagtail's preview does."""
+    if request.GET.get("page"):
+        page = _editing_page(request.GET["page"])
+        if not _can_edit(page, request.user):
+            raise PermissionDenied
+        parent = page.get_parent()
+        return page, parent.specific if parent is not None else None
+    model = _model(request.GET.get("model"))
+    try:
+        parent = _specific_page(request.GET.get("parent"))
+    except Http404:
+        raise Http404("A new page needs ?parent=<id>.")
+    if not parent.permissions_for_user(request.user).can_add_subpage():
+        raise PermissionDenied
+    page = model()
+    # A realistic tree position, as Wagtail's own preview of a new page does.
+    page.depth = parent.depth + 1
+    if parent.is_leaf():
+        page.path = page._get_path(parent.path, page.depth, 1)
+    else:
+        page.path = parent.get_last_child()._inc_path()
+    return page, parent
+
+
+@require_http_methods(["POST"])
+def page_canvas(request):
+    """The whole page for the page canvas, rendered from the editor's unsaved form (POSTed
+    as is) the way Wagtail's preview panel renders it, with the places that show a field
+    marked (``pagecanvas.markup``). JSON: ``{"ok": true, "html"}``; ``{"ok": false,
+    "invalid": true, "error"}`` while a field's value can't be used; ``{"ok": false,
+    "error"}`` when the page can't be rendered."""
+    import uuid
+
+    from . import pagecanvas, pageshell
+    from .sites import config as site_config, site_for
+    page, parent = _canvas_object(request)
+    panel = _canvas_panel(type(page))
+    if panel is None:
+        raise Http404("This page type has no page canvas.")
+    data = request.POST.copy()
+    if not data.get("title"):
+        data["title"] = "Placeholder title"
+    if not data.get("slug"):
+        data["slug"] = str(uuid.uuid4())
+    form_class = type(page).get_edit_handler().get_form_class()
+    form = form_class(data, instance=page, parent_page=parent, for_user=request.user)
+    if hasattr(form, "defer_required_fields"):
+        form.defer_required_fields()
+    if not form.is_valid():
+        return JsonResponse({"ok": False, "invalid": True, "error": _form_problem(form)})
+    try:
+        form.save(commit=False)
+        if not page.pk and parent is not None:
+            page.set_url_path(parent)
+        html = pageshell._render(page, request, None, None, extra={"prblm_canvas": True})
+        conf = site_config(site=site_for(page if page.pk else parent, request))
+        html = pagecanvas.markup(html, page, panel.parts, request,
+                                 conf.get("header_selector"), conf.get("footer_selector"))
+    except Exception as e:
+        logger.warning("prblm-builder: couldn't render %s for the page canvas", type(page).__name__,
+                       exc_info=True)
+        return JsonResponse({"ok": False, "error": f"{type(e).__name__}: {e}"[:400]})
+    return JsonResponse({"ok": True, "html": html})
+
+
+def _canvas_panel(model):
+    from .panels import PageCanvasPanel
+    from .integration import _walk
+    try:
+        handler = model.get_edit_handler()
+    except Exception:
+        return None
+    return next((p for p in _walk(handler) if isinstance(p, PageCanvasPanel)), None)
+
+
+def _form_problem(form):
+    """The first problem of an invalid editor form, in words."""
+    for name, errors in form.errors.items():
+        label = form.fields[name].label if name in form.fields else ""
+        return f"{label or name}: {errors[0]}" if name != "__all__" else str(errors[0])
+    for formset in getattr(form, "formsets", {}).values():
+        for errors in getattr(formset, "errors", []) or []:
+            for name, errs in (errors or {}).items():
+                return f"{name}: {errs[0]}"
+    return "A field has a value that can't be used yet."

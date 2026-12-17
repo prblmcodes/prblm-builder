@@ -80,3 +80,32 @@ class LayoutBuilderPanel(PanelGroup):
             ctx["page_panels"] = page_panels
             ctx.update(builder_context(self.request, self.instance, self.form, field_name))
             return ctx
+
+
+class PageCanvasPanel(PanelGroup):
+    """The first tab of a page type listed in ``PRBLM_BUILDER_PAGE_CANVAS`` that has no
+    StreamField (2.2): the whole page on a canvas, with the tab's panels in the sidebar's
+    Page tab. Clicking a part of the page opens the panel holding the field it shows, in
+    the dialog (see ``pagecanvas.py``). Attached by ``integration.enable_canvas``."""
+
+    def __init__(self, children=(), *args, **kwargs):
+        super().__init__(list(children or ()), *args, **kwargs)
+
+    def on_model_bound(self):
+        from . import pagecanvas
+        super().on_model_bound()
+        self.parts = pagecanvas.parts(self.children, self.model)
+
+    class BoundPanel(PanelGroup.BoundPanel):
+        template_name = "prblm_builder/page_canvas.html"
+
+        def get_context_data(self, parent_context=None):
+            from .views import page_canvas_context
+            ctx = super().get_context_data(parent_context)
+            ids = dict(zip((id(p) for p in self.panel.children), self.panel.child_identifiers))
+            parts = {id(p): part for p, part in zip(self.panel.children, self.panel.parts)}
+            ctx["canvas_parts"] = [
+                (child, ids[id(child.panel)], parts[id(child.panel)])
+                for child in self.children if child.is_shown()]
+            ctx.update(page_canvas_context(self.request, self.instance, self.panel.parts))
+            return ctx

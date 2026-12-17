@@ -40,6 +40,7 @@ StreamField and renders previews unstyled. After changing a setting, restart the
 |---|---|---|
 | `PRBLM_BUILDER_FIELD_NAMES` | `["body"]` | StreamField name(s) to build on, in priority order — e.g. `["body", "content"]`. A model gets the builder if it has one of these. |
 | `PRBLM_BUILDER_PAGE_MODELS` | `None` | `None` = every page model with a matching field. Or limit it: `["home.StandardPage", "blog.BlogPage"]`. |
+| `PRBLM_BUILDER_PAGE_CANVAS` | `[]` | Page types (`"app_label.Model"`) that opt in to the canvas beyond the usual builder pages. One **without** a StreamField shows the whole page in its first tab: click a part to edit the field it shows ([the page canvas](GUIDE.md#pages-without-sections-the-page-canvas)). One **with** a StreamField gets the builder on it, even if the field isn't named in `PRBLM_BUILDER_FIELD_NAMES` or the type isn't in `PRBLM_BUILDER_PAGE_MODELS`. |
 
 ## Block visibility
 

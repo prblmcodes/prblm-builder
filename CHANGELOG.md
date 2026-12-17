@@ -3,10 +3,21 @@
 ## 2.1.0 — not released yet
 
 From a site tested with settings only (no template changes): previews can now come from
-the real page, and the Block library tells blocks and page types apart. No migrations,
-no setting changes needed — see [2.0 → 2.1](docs/UPGRADING.md#notes-per-version).
+the real page, the Block library tells blocks and page types apart, and pages without
+sections can be edited on a canvas too. No migrations, no setting changes needed — see
+[2.0 → 2.1](docs/UPGRADING.md#notes-per-version).
 
 **Added**
+- **The page canvas** (opt-in): `PRBLM_BUILDER_PAGE_CANVAS = ["events.EventPage", …]`. A
+  listed page type **without** a StreamField shows the whole page in its first tab,
+  rendered from the unsaved form and updated as you type. Hover a part to see which field
+  it shows; click it to edit that field (with the rest of its panel group) in a dialog.
+  Every field is also in the sidebar's Page list (inline lists only there). Fields are found
+  by their value in the page — no template changes; `{% prblm_field page "name" %}…
+  {% endprblm_field %}` (`prblm_builder_tags`) marks a place exactly where needed. Links
+  and forms don't act on the canvas; if the page can't be rendered, the tab shows
+  Wagtail's normal form with a note. A listed page type **with** a StreamField gets the
+  builder on it even if the field isn't named in `PRBLM_BUILDER_FIELD_NAMES`.
 - **Previews from the real page** (opt-in): `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` (per
   site: `"from_page"`). Previews take the `<head>` (stylesheets, inline styles and fonts,
   scripts), the `<html>` / `<body>` attributes, the elements around the StreamField (per
@@ -30,6 +41,7 @@ no setting changes needed — see [2.0 → 2.1](docs/UPGRADING.md#notes-per-vers
   sections, so it uses Wagtail's normal form", with the reason for developers).
 
 **Fixed**
+- Wide fields (Wagtail's date fields) ran past the edge of the builder sidebar's Page tab.
 - Two different blocks with the same name on different page types (e.g. `hero_section` on
   the home page and on a project index) showed as one card in the Block library, the other
   one never shown. Now each block has its own card, labelled with its class

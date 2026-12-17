@@ -1,6 +1,6 @@
 from django.db import models
 from wagtail import blocks
-from wagtail.admin.panels import FieldPanel
+from wagtail.admin.panels import FieldPanel, MultiFieldPanel
 from wagtail.fields import StreamField
 from wagtail.images.blocks import ImageChooserBlock
 from wagtail.models import Page
@@ -105,3 +105,35 @@ class ShellPage(Page):
 
     body = StreamField([("prose", ProseBlock()), ("hero_section", HomeHeroBlock())], blank=True)
     content_panels = Page.content_panels + [FieldPanel("body")]
+
+
+class CanvasEventPage(Page):
+    """Listed in PRBLM_BUILDER_PAGE_CANVAS, no StreamField: the page canvas (2.2)."""
+
+    intro = models.TextField(blank=True)
+    body = RichTextField(blank=True)
+    start = models.DateTimeField(null=True, blank=True)
+    location = models.CharField(max_length=100, blank=True)
+    image = models.ForeignKey("wagtailimages.Image", null=True, blank=True,
+                              on_delete=models.SET_NULL, related_name="+")
+    more = models.ForeignKey("wagtailcore.Page", null=True, blank=True,
+                             on_delete=models.SET_NULL, related_name="+")
+    note = models.CharField(max_length=100, blank=True)
+
+    content_panels = Page.content_panels + [
+        FieldPanel("intro"),
+        MultiFieldPanel([FieldPanel("start"), FieldPanel("location")], heading="When and where"),
+        FieldPanel("image"),
+        FieldPanel("body"),
+        FieldPanel("more"),
+        FieldPanel("note"),
+    ]
+
+
+class CanvasMixedPage(Page):
+    """Listed in PRBLM_BUILDER_PAGE_CANVAS, a StreamField not named in
+    PRBLM_BUILDER_FIELD_NAMES: the builder works on it (2.2)."""
+
+    intro = models.CharField(max_length=100, blank=True)
+    hero = StreamField([("prose", ProseBlock())], blank=True)
+    content_panels = Page.content_panels + [FieldPanel("intro"), FieldPanel("hero")]

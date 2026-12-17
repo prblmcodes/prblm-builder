@@ -16,6 +16,7 @@ prblm_builder/                  the installable Django app
   previews.py                   preview HTML frame, asset tags, trimming, "Not edited yet"
   sites.py                      per-site preview settings (PRBLM_BUILDER_PREVIEW_SITES)
   pageshell.py                  previews from the real rendered page (PRBLM_BUILDER_PREVIEW_FROM_PAGE)
+  pagecanvas.py                 the page canvas (PRBLM_BUILDER_PAGE_CANVAS): which element shows which field
   compat.py                     imports that differ between Wagtail versions (7.0 – 8.x)
   models.py, migrations/        SeededSection — sections the plugin filled with demo content
   views.py                      builder_context (the panel), new_section, preview, demo (Block library)
@@ -25,12 +26,14 @@ prblm_builder/                  the installable Django app
   checks.py                     startup warnings (e.g. removed settings)
   mixins.py                     BuilderSettingsMixin (section settings → Wagtail's settings area)
   chrome.py                     header/footer around the canvas (template setting / hooks)
-  templates/prblm_builder/      layout_panel.html (the builder), demo.html (library)
-  templatetags/prblm_builder_tags.py   {% prblm_static %} — static URL + ?v=<version>
+  templates/prblm_builder/      layout_panel.html (the builder), page_canvas.html (the page canvas),
+                                demo.html (library)
+  templatetags/prblm_builder_tags.py   {% prblm_static %} — static URL + ?v=<version>; {% prblm_field %}
   static/prblm_builder/         builder.js (drives Wagtail's StreamField), builder.css, library.css
                                 (the Block library page), fold.js,
                                 stream-hook.js (finds the StreamField's JS object), vendor/sortable.min.js,
-                                frames.js (measuring frames, margins, overlap), form-columns.js/.css
+                                frames.js (measuring frames, margins, overlap), form-columns.js/.css,
+                                page-canvas.js (the page canvas)
                                 (two-column forms), form-columns-site.css
   tests/test_builder.py         generic tests — also runnable inside a host project
   blocks/                       optional app "prblm_builder.blocks" (built-in blocks)
@@ -49,7 +52,8 @@ prblm_builder/                  the installable Django app
 tests/                          test project for this repo (not shipped)
   settings.py, urls.py          minimal Wagtail settings
   testapp/                      StandardPage + edge-case blocks; BlocksPage (built-ins); page types
-                                sharing a block name, without the builder, ShellPage (real-page previews)
+                                sharing a block name, without the builder, ShellPage (real-page previews),
+                                CanvasEventPage / CanvasMixedPage (the page canvas)
   helpers.py                    shared test helpers (editor URLs, builder config, seeded sections)
   test_editor.py                the Content tab: editor setup, wiring, saving, copies, fallback
   test_canvas.py                section settings + swatches, copy & paste, drafts, frames, overlap
@@ -57,6 +61,7 @@ tests/                          test project for this repo (not shipped)
   test_palette_and_library.py   palette groups / order / notes, Block library, source line
   test_previews.py              preview frames: site assets, template, per-site settings, errors
   test_from_page.py             previews from the real page: head, wrapper, header/footer, failures, notes
+  test_page_canvas.py           the page canvas: which pages, the editor, rendering the form, matching, the tag
   test_chrome.py                headers, footers, page options
   test_options.py               settings
   test_form_columns.py          two-column block forms

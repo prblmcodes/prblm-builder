@@ -4,7 +4,7 @@ Everything prblm-builder does, one feature at a time. New here? Do the
 [Quick start](../README.md#quick-start) first — it gets the builder working in a few
 minutes; then come back for what you need.
 
-1. [Using the builder](#1-using-the-builder)
+1. [Using the builder](#1-using-the-builder) — and the page canvas for pages without sections
 2. [Which blocks show up](#2-which-blocks-show-up) — groups, hiding blocks
 3. [The Block library](#3-the-block-library)
 4. [Demo content](#4-demo-content) — `preview_value`, descriptions, where demo content comes from
@@ -130,6 +130,52 @@ StreamFields) use the same layout; for your own blocks there too:
 
 Image fields in these forms show a 100px-wide preview (its height follows the image,
 at most 150px) and the image's title on one line — hover it for the full title.
+
+### Pages without sections: the page canvas
+
+Page types whose content is plain fields — an event with a date, a place and a photo, a
+contact page — have no StreamField, so they get Wagtail's normal form. To show them on a
+canvas too, list them:
+
+```python
+PRBLM_BUILDER_PAGE_CANVAS = ["events.EventPage", "contact.ContactPage"]
+```
+
+Their first tab (normally **Content**) then shows the **whole page**, rendered by its own
+template as Wagtail's preview renders it, and updates while you type:
+
+- **Hover** a part of the page: it's outlined with the name of the field it shows
+  ("Start time").
+- **Click** it: the field opens in a dialog over the page — with the other fields of its
+  panel group, if it's in a `MultiFieldPanel`. **Done** (or Esc) closes it.
+- Every field is also in the sidebar's **Page** list: fields that don't show on the page
+  (SEO title, a form's e-mail address) and inline lists (`InlinePanel`: form fields,
+  gallery items) are edited there.
+- Links, buttons and forms on the canvas don't navigate or submit. **Save draft** /
+  **Publish** are Wagtail's own; nothing is saved until you click them.
+- If the page can't be rendered (its template raises an error), the tab shows Wagtail's
+  normal form with a note naming the error.
+
+**No template changes.** The plugin finds each field by its value in the rendered page:
+text and rich text by their words (also in capitals, or cut short with `truncatewords`),
+images by their file, links by their address, dates in your `DATE_FORMAT` and a few common
+formats. Your site's header and footer are left out (a menu item with the page's title
+isn't the title — see [`PRBLM_BUILDER_HEADER_SELECTOR`](SETTINGS.md)). Where a value can't
+be found — a date in an unusual format, a value shown only after a filter changed it —
+mark the place in the template, optionally:
+
+```django
+{% load prblm_builder_tags %}
+{% prblm_field page "start_time" %}{{ page.start_time|date:"D j/n" }}{% endprblm_field %}
+```
+
+It renders just its content everywhere else (the live site, Wagtail's preview, other
+pages in a listing).
+
+A listed page type that **has** a StreamField keeps the builder (sections on the canvas,
+the other fields in the Page tab) — and listing it also turns the builder on for a
+StreamField that isn't called `body` (e.g. a small `hero` field), without changing
+[`PRBLM_BUILDER_FIELD_NAMES`](SETTINGS.md).
 
 ## 2. Which blocks show up
 
@@ -948,6 +994,8 @@ Good to know:
   is at the foot of its menu — mention it when reporting a problem.
 - With the built-in blocks app: a **Snippets** menu (Headers and Footers are snippets), a
   **Builder page** type in *Add page*, and the **Theme** settings.
+- On page types listed in `PRBLM_BUILDER_PAGE_CANVAS` without a StreamField: the
+  [page canvas](#pages-without-sections-the-page-canvas) in their editor's first tab.
 - On page types **without** the builder: a short note at the top of their editor's first tab
   ("This page type has no sections, so it uses Wagtail's normal form", with the reason for
   developers).

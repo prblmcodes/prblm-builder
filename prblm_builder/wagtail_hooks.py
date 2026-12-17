@@ -12,6 +12,7 @@ urlpatterns = [
     path("layout-new/", views.builder_new, name="builder_new"),
     path("demo/", views.demo, name="demo"),
     path("preview/", views.preview, name="preview"),
+    path("page-canvas/", views.page_canvas, name="page_canvas"),
     path("new-section/", views.new_section, name="new_section"),
     path("page/<int:page_id>/", views.builder, name="builder"),
 ]

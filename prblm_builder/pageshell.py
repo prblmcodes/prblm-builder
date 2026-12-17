@@ -196,9 +196,10 @@ def build(page, request, conf=None):
         return Shell(error=f"{type(exc).__name__} while reading the page", page=page)
 
 
-def _render(page, request, field_name, stream_block):
+def _render(page, request, field_name, stream_block, extra=None):
     """The page's HTML as Wagtail's preview renders it, with its StreamField (if any)
-    holding one placeholder section per block type."""
+    holding one placeholder section per block type. ``extra``: more request attributes.
+    The page's own exception is raised (not Wagtail's "HTTP 500")."""
     import copy
     page = copy.copy(page)           # its StreamField is replaced below: never the caller's
     patched = []
@@ -232,7 +233,7 @@ def _render(page, request, field_name, stream_block):
             mode = getattr(page, "default_preview_mode", "") or ""
             response = page.make_preview_request(
                 original_request=request, preview_mode=mode,
-                extra_request_attrs={"is_prblm_preview": True, "prblm_shell": True})
+                extra_request_attrs={"is_prblm_preview": True, "prblm_shell": True, **(extra or {})})
         finally:
             _SLOTS.reset(token)
             got_request_exception.disconnect(on_error)

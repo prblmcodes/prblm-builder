@@ -72,3 +72,6 @@ PRBLM_BUILDER_PAGE_EXTRA_BLOCKS = [
     # The same block as LandingPage's "card", under another name (matched by class).
     ("site_card", "tests.examples.blocks.CardBlock"),
 ]
+
+# 2.2: the page canvas (no StreamField) and a listed page whose StreamField isn't "body".
+PRBLM_BUILDER_PAGE_CANVAS = ["testapp.CanvasEventPage", "testapp.CanvasMixedPage"]

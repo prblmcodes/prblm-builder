@@ -16,14 +16,38 @@ def _streamfields(model):
     return [f for f in model._meta.get_fields() if isinstance(f, StreamField)]
 
 
+def model_label(model):
+    """``"app_label.ModelName"`` for a model."""
+    return f"{model._meta.app_label}.{model.__name__}"
+
+
+def listed_for_canvas(model):
+    """True if ``PRBLM_BUILDER_PAGE_CANVAS`` names this page type (2.2)."""
+    return model_label(model) in cfg.page_canvas()
+
+
 def target_field_name(model):
     """The StreamField name to build on this model — the first configured name
-    (default ``body``) that the model actually has, else None."""
-    names = {f.name for f in _streamfields(model)}
+    (default ``body``) that the model actually has; for a page type listed in
+    ``PRBLM_BUILDER_PAGE_CANVAS``, else its first StreamField; else None."""
+    streams = [f.name for f in _streamfields(model)]
     for n in cfg.field_names():
-        if n in names:
+        if n in streams:
             return n
+    if streams and listed_for_canvas(model):
+        return streams[0]
     return None
+
+
+def page_canvas_models():
+    """Page types listed in ``PRBLM_BUILDER_PAGE_CANVAS`` that have no StreamField: they
+    get the page canvas (with a StreamField they get the builder instead)."""
+    listed = set(cfg.page_canvas())
+    if not listed:
+        return []
+    return [m for m in django_apps.get_models()
+            if issubclass(m, Page) and m is not Page and model_label(m) in listed
+            and not _streamfields(m)]
 
 
 def enabled_page_models():
@@ -36,8 +60,8 @@ def enabled_page_models():
             continue
         if target_field_name(model) is None:
             continue
-        label = f"{model._meta.app_label}.{model.__name__}"
-        if configured is not None and label not in configured:
+        label = model_label(model)
+        if configured is not None and label not in configured and not listed_for_canvas(model):
             continue
         out.append(model)
     return out
@@ -224,11 +248,6 @@ def _library_sources():
             yield model, name, stream_block
 
 
-def model_label(model):
-    """``"app_label.ModelName"`` for a model."""
-    return f"{model._meta.app_label}.{model.__name__}"
-
-
 def library_entries():
     """Every block the Block library lists, one entry per block (``block_key``: its class,
     or its name for Wagtail's generic blocks) — so two different blocks that share a name
@@ -293,7 +312,7 @@ def library_origins():
 def pages_without_builder():
     """``[(model, reason)]`` for the page types that don't get the builder, with the
     reason for developers (see ``without_builder_reason``), sorted by name."""
-    enabled = set(enabled_page_models())
+    enabled = set(enabled_page_models()) | set(page_canvas_models())
     out = []
     for model in django_apps.get_models():
         if not issubclass(model, Page) or model is Page or model in enabled:

@@ -1,0 +1,54 @@
+{% load wagtailadmin_tags prblm_builder_tags %}
+<link rel="stylesheet" href="{% prblm_static 'prblm_builder/builder.css' %}">
+{% if admin_tweaks %}<style>.editor-view:not(.side-panel-open) .w-form-width:has(.pb-root){max-width:none}</style>{% endif %}
+{% comment %}The page canvas (PRBLM_BUILDER_PAGE_CANVAS): the whole page, rendered from the
+unsaved form; a click on a part opens the panel holding its field in the dialog. Every panel
+stays inside the edit form, so the page saves exactly as Wagtail saves it.{% endcomment %}
+<div class="pb-root pc-root" data-fold-store="palette" data-demo-url="{{ demo_url }}"{% if admin_tweaks %} data-admin-tweaks{% endif %}>
+  {{ canvas_config|json_script:"pc-config" }}
+  <div class="pb-shell-note pc-note" role="status" data-pc-note hidden>
+    <strong>The page can't be shown here right now, so this is Wagtail's normal form.</strong>
+    <span class="pb-shell-dev">For developers: rendering the page failed (<span data-pc-error></span>).
+    The full error is in the prblm_builder log.</span>
+  </div>
+  <div class="pb-wrap">
+    <aside class="pb-palette" aria-label="Page fields">
+      <p class="pb-palette-title">Page</p>
+      <p class="pc-hint">Click a part of the page to edit it, or edit any field here.</p>
+      <div class="pb-pagetab pc-fields">
+        {% for child, identifier, part in canvas_parts %}
+          <div class="pc-part" data-part="{{ part.id }}" data-label="{{ part.label }}">
+          {% panel id_prefix=self.prefix id=identifier classname=child.classes|join:' ' attrs=child.attrs heading=child.heading heading_size="label" icon=child.icon id_for_label=child.id_for_label is_required=child.is_required %}
+            {% component child %}
+          {% endpanel %}
+          </div>
+        {% endfor %}
+      </div>
+    </aside>
+
+    <div class="pb-divider" title="Drag to resize"><span></span></div>
+
+    <main class="pb-stage pc-stage">
+      <p class="pc-status" data-pc-status role="status" hidden></p>
+      <div class="pb-page pc-page" data-pc-page>
+        <div class="pc-loading" data-pc-loading>Loading the page…</div>
+      </div>
+    </main>
+  </div>
+  <div class="pb-modal" data-pb-modal hidden>
+    <div class="pb-modal-backdrop" data-pb-backdrop></div>
+    <div class="pb-edit" id="pc-edit" role="dialog" aria-modal="true" aria-labelledby="pc-edit-title" tabindex="-1">
+      <div class="pb-edit-head">
+        <h2 class="pb-edit-title" id="pc-edit-title" data-pb-edit-title></h2>
+        <button type="button" class="pb-edit-x" data-pb-close aria-label="Close">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="pb-edit-scroll"><div class="pb-edit-body pc-edit-body" data-pc-edit-body></div></div>
+      <div class="pb-edit-foot">
+        <button type="button" class="pb-btn pb-btn-primary" data-pb-close>Done</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="{% prblm_static 'prblm_builder/page-canvas.js' %}" defer></script>

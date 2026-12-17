@@ -61,6 +61,17 @@ def page_models():
     return _get("PRBLM_BUILDER_PAGE_MODELS", None)
 
 
+def page_canvas():
+    """``PRBLM_BUILDER_PAGE_CANVAS`` (2.2): ``app_label.Model`` strings of page types that
+    opt in. One with a StreamField gets the builder on it (even if it isn't in
+    ``PRBLM_BUILDER_FIELD_NAMES`` / ``PRBLM_BUILDER_PAGE_MODELS``); one without gets the
+    page canvas (the whole page, click a part to edit its fields). Default ``[]``."""
+    value = _get("PRBLM_BUILDER_PAGE_CANVAS", None) or ()
+    if isinstance(value, str):
+        value = [value]
+    return [str(v).strip() for v in value if str(v).strip()]
+
+
 def header_template():
     """Template that renders the site header, shown atop the builder canvas (or '')."""
     return _get("PRBLM_BUILDER_HEADER_TEMPLATE", "")

@@ -8,6 +8,8 @@ with Wagtail's own **Save draft / Publish**.
 
 - **Works with the blocks you already have** — it finds them itself; no block list to keep.
 - **Attaches itself** to every page type with a `body` StreamField; no model changes.
+  Page types without sections (events, contact pages) can opt in to a canvas too: the
+  whole page, click a part to edit it.
 - **Optional extras:** 21 ready-made section blocks (hero, features, pricing, FAQ…), a
   ready-made **Builder page** type, a **Theme** and reusable **Headers & Footers** — all
   self-contained, no Node or Tailwind needed.

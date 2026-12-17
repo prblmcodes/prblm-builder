@@ -1,0 +1,18 @@
+{% load wagtailcore_tags wagtailimages_tags prblm_builder_tags %}<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{ page.title }}</title></head>
+<body>
+<header class="site-header"><nav><a href="/">Home</a> <a href="{{ page.url }}">{{ page.title }}</a></nav></header>
+<main>
+<h1><span>{{ page.title }}</span></h1>
+<p class="lead">{{ page.intro|truncatewords:6 }}</p>
+<p class="when">Starts {{ page.start|date:"j F Y" }} at {{ page.start|time:"H:i" }}, {{ page.location|upper }}</p>
+{% if page.image %}{% image page.image width-400 class="hero" %}{% endif %}
+<div class="rich">{{ page.body|richtext }}</div>
+{% if page.more %}<a class="more" href="{% pageurl page.more %}">Read more</a>{% endif %}
+<aside>{% prblm_field page "note" %}<em>Note:</em> see you there{% endprblm_field %}</aside>
+<form action="/subscribe/" method="post"><button>Subscribe</button></form>
+</main>
+<footer class="site-footer">{{ page.title }} footer</footer>
+</body>
+</html>

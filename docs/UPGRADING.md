@@ -70,6 +70,9 @@ What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
   (not covered by the promise above).
 - Page types **without** the builder now show a short note at the top of their editor.
 - Install from the public repository with HTTPS — no SSH key or token needed any more.
+- New, optional: `PRBLM_BUILDER_PAGE_CANVAS = ["app.Model", …]` — page types without a
+  StreamField show the whole page in their first tab (click a part to edit it); listed
+  page types with a StreamField get the builder on it. Unlisted page types don't change.
 
 **2.0.0 → 2.0.1** — nothing to do. Optional: if a `prblm_builder_chrome_for_page` hook
 of yours returns the site's shared header/footer, wrap it in

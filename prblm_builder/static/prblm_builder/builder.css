@@ -331,3 +331,25 @@ html.pb-resizing *{user-select:none !important}
 /* Wagtail's comment button sits 2rem outside a field's right edge (shown on hover / focus):
    on pages with comments the right margin makes room for it. */
 .pb-edit-scroll:has(.w-field__comment-button){padding-inline-end:32px}
+
+/* ---- the page canvas (PRBLM_BUILDER_PAGE_CANVAS, page-canvas.js): the whole page in one
+   frame, scrolling inside it; the tab's panels in the sidebar; a part opens in the dialog. */
+.pc-hint{margin:0 0 16px;color:var(--pb-mute);font-size:13px;line-height:1.5}
+.pc-part > .w-panel{margin-bottom:18px}
+.pc-stage{display:flex;flex-direction:column;padding:20px}
+.pc-page{flex:1 1 auto;min-height:0;overflow:hidden}
+.pc-frame{position:absolute;top:0;left:0;border:0;background:#fff;transform-origin:top left}
+.pc-frame-next{visibility:hidden}
+.pc-loading{display:flex;align-items:center;justify-content:center;height:100%;color:var(--pb-mute);font-size:14px}
+.pc-status{margin:0 0 10px;padding:8px 11px;border-radius:8px;background:var(--pb-warn-bg);border:1px solid var(--pb-warn-line);color:var(--pb-ink);font-size:13px}
+.pc-status[hidden],.pc-note[hidden]{display:none}
+.pc-edit-body > .pc-part > .w-panel{margin-bottom:0}
+/* Rendering failed: Wagtail's normal form (the sidebar's fields, full width), with the note. */
+.pc-root.pc-failed .pb-wrap{display:block;height:auto;border:0;background:none;overflow:visible}
+.pc-root.pc-failed .pb-divider,.pc-root.pc-failed .pc-stage,.pc-root.pc-failed .pc-hint{display:none}
+.pc-root.pc-failed .pb-palette{height:auto;overflow:visible;border:0;background:none;padding:0}
+.pc-root.pc-failed .pb-palette-title{display:none}
+/* In the dialog the panel's own heading repeats the dialog title. */
+.pc-edit-body > .pc-part > .w-panel > .w-panel__header{display:none}
+/* Wide widgets (Wagtail's date fields have a fixed width) stay inside the sidebar. */
+.pb-pagetab .w-field,.pb-pagetab .w-field__input{max-width:100%}
