@@ -42,7 +42,11 @@ jobs:
       - run: python -m build
       - name: Wheel ships templates + static files
         run: |
-          python -m zipfile -l dist/*.whl | grep -q "templates/prblm_builder/builder.html"
+          python -m zipfile -l dist/*.whl | grep -q "templates/prblm_builder/layout_panel.html"
+          python -m zipfile -l dist/*.whl | grep -q "templates/prblm_builder/page_canvas.html"
+          python -m zipfile -l dist/*.whl | grep -q "static/prblm_builder/page-canvas.js"
+          python -m zipfile -l dist/*.whl | grep -q "prblm_builder/pageshell.py"
+          python -m zipfile -l dist/*.whl | grep -q "prblm_builder/pagecanvas.py"
           python -m zipfile -l dist/*.whl | grep -q "static/prblm_builder/builder.js"
           python -m zipfile -l dist/*.whl | grep -q "blocks/static/prblm_builder/blocks/blocks.css"
           python -m zipfile -l dist/*.whl | grep -q "blocks/templates/prblm_builder/blocks/hero.html"
