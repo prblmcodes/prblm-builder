@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.0 — not released yet
+## 2.1.0 — 2026-12-17
 
 From a site tested with settings only (no template changes): previews can now come from
 the real page, the Block library tells blocks and page types apart, and pages without

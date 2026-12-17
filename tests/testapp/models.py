@@ -108,7 +108,7 @@ class ShellPage(Page):
 
 
 class CanvasEventPage(Page):
-    """Listed in PRBLM_BUILDER_PAGE_CANVAS, no StreamField: the page canvas (2.2)."""
+    """Listed in PRBLM_BUILDER_PAGE_CANVAS, no StreamField: the page canvas (2.1)."""
 
     intro = models.TextField(blank=True)
     body = RichTextField(blank=True)
@@ -132,7 +132,7 @@ class CanvasEventPage(Page):
 
 class CanvasMixedPage(Page):
     """Listed in PRBLM_BUILDER_PAGE_CANVAS, a StreamField not named in
-    PRBLM_BUILDER_FIELD_NAMES: the builder works on it (2.2)."""
+    PRBLM_BUILDER_FIELD_NAMES: the builder works on it (2.1)."""
 
     intro = models.CharField(max_length=100, blank=True)
     hero = StreamField([("prose", ProseBlock())], blank=True)

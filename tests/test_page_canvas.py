@@ -1,4 +1,4 @@
-"""2.2: the page canvas (PRBLM_BUILDER_PAGE_CANVAS) — page types listed there.
+"""2.1: the page canvas (PRBLM_BUILDER_PAGE_CANVAS) — page types listed there.
 
 Test settings list ``CanvasEventPage`` (no StreamField: the page canvas) and
 ``CanvasMixedPage`` (a StreamField called ``hero``: the builder on it).

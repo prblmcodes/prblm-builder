@@ -62,7 +62,7 @@ def page_models():
 
 
 def page_canvas():
-    """``PRBLM_BUILDER_PAGE_CANVAS`` (2.2): ``app_label.Model`` strings of page types that
+    """``PRBLM_BUILDER_PAGE_CANVAS`` (2.1): ``app_label.Model`` strings of page types that
     opt in. One with a StreamField gets the builder on it (even if it isn't in
     ``PRBLM_BUILDER_FIELD_NAMES`` / ``PRBLM_BUILDER_PAGE_MODELS``); one without gets the
     page canvas (the whole page, click a part to edit its fields). Default ``[]``."""

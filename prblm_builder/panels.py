@@ -84,7 +84,7 @@ class LayoutBuilderPanel(PanelGroup):
 
 class PageCanvasPanel(PanelGroup):
     """The first tab of a page type listed in ``PRBLM_BUILDER_PAGE_CANVAS`` that has no
-    StreamField (2.2): the whole page on a canvas, with the tab's panels in the sidebar's
+    StreamField (2.1): the whole page on a canvas, with the tab's panels in the sidebar's
     Page tab. Clicking a part of the page opens the panel holding the field it shows, in
     the dialog (see ``pagecanvas.py``). Attached by ``integration.enable_canvas``."""
 

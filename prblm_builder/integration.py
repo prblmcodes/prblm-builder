@@ -112,7 +112,7 @@ def enable_model(model):
 
 
 def enable_canvas(model):
-    """A page type listed in ``PRBLM_BUILDER_PAGE_CANVAS`` without a StreamField (2.2): its
+    """A page type listed in ``PRBLM_BUILDER_PAGE_CANVAS`` without a StreamField (2.1): its
     first tab becomes a :class:`~prblm_builder.panels.PageCanvasPanel` holding that tab's
     panels. Other tabs, and the model's form, stay as they are."""
     from wagtail.admin.panels import ObjectList, TabbedInterface

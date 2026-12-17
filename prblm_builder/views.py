@@ -706,7 +706,7 @@ def preview(request):
                                        block_type=block_name if model else None))
 
 
-# ----------------------------------------------------------------- the page canvas (2.2)
+# ----------------------------------------------------------------- the page canvas (2.1)
 def page_canvas_context(request, instance, parts):
     """What the page canvas tab's template needs (``panels.PageCanvasPanel``)."""
     model = type(instance)

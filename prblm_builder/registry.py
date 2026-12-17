@@ -22,7 +22,7 @@ def model_label(model):
 
 
 def listed_for_canvas(model):
-    """True if ``PRBLM_BUILDER_PAGE_CANVAS`` names this page type (2.2)."""
+    """True if ``PRBLM_BUILDER_PAGE_CANVAS`` names this page type (2.1)."""
     return model_label(model) in cfg.page_canvas()
 
 

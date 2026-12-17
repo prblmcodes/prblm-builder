@@ -188,7 +188,7 @@ Pure introspection, no site-specific code.
 - Without the mode, `stylesheet_drift` compares a real page's stylesheets with
   `PRBLM_BUILDER_PREVIEW_CSS` for a Block library note.
 
-### The page canvas — `pagecanvas.py` + `PageCanvasPanel` + `page-canvas.js` (2.2)
+### The page canvas — `pagecanvas.py` + `PageCanvasPanel` + `page-canvas.js` (2.1)
 - Opt-in `PRBLM_BUILDER_PAGE_CANVAS`. A listed page type **with** a StreamField: the
   builder, on that StreamField (`registry.target_field_name` falls back to the first
   StreamField; listed models are enabled even outside `PRBLM_BUILDER_PAGE_MODELS`). One
@@ -618,7 +618,7 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   site's tab options stay). Gotchas: rendering for the shell must not mutate the caller's
   page (copy it); a page template error only reaches us through `got_request_exception`.
   The "Page canvas" for pages without a StreamField (report item E) was planned as 2.2 and
-  then built on the same branch, to ship together (`docs/plans/v2.2.0.md`): listed page
+  then built on the same branch and released with it as 2.1.0 (`docs/plans/v2.2.0.md`): listed page
   types without a StreamField show the whole page; fields are found by value, no template
   changes. Gotchas: Wagtail's date fields have a fixed width (overflowed the Page tab);
   focusing a date field opens its picker (the dialog focuses itself then); a dev server
@@ -760,7 +760,7 @@ previews unstyled.
 | `PRBLM_BUILDER_REDUCE_MOTION` | `True` | Animations / transitions instant under `.prblm-canvas` (0.8) |
 | `PRBLM_BUILDER_CANVAS_OVERLAP` | `True` | Transparent header over the first section; negative-margin overlaps (0.9; per site `canvas_overlap`) |
 | `PRBLM_BUILDER_BLOCK_ORDER` | `"usage"` | Sidebar + library order: most used first, or `"alpha"` (0.9) |
-| `PRBLM_BUILDER_PAGE_CANVAS` | `[]` | Listed page types: without a StreamField → the page canvas; with one → the builder on it (2.2, ships with 2.1) |
+| `PRBLM_BUILDER_PAGE_CANVAS` | `[]` | Listed page types: without a StreamField → the page canvas; with one → the builder on it (2.1; planned as 2.2) |
 | `PRBLM_BUILDER_PREVIEW_FROM_PAGE` | `False` | Previews inside the real rendered page: its head, html/body attrs, StreamField wrapper per block type, body scripts, header/footer (2.1; per site `from_page`) |
 | `PRBLM_BUILDER_HEADER_SELECTOR` / `_FOOTER_SELECTOR` | `None` | With the mode: CSS selector of the header/footer in the rendered page; `None` = its top-level `<header>` / last `<footer>`, `""` = none (2.1; per site `header_selector` / `footer_selector`) |
 
@@ -829,7 +829,7 @@ prblm_builder/                the installable app (what the wheel ships)
                      field by field) + usage; placeholders; seeded records; source()
   previews.py        frame (shell or preview template), css/js tags, trim, is_unedited
   pageshell.py       previews from the real rendered page (2.1): render with slots, parse
-  pagecanvas.py      the page canvas (2.2): parts, needles, markup
+  pagecanvas.py      the page canvas (2.1): parts, needles, markup
   sites.py           per-site preview settings (PRBLM_BUILDER_PREVIEW_SITES), Preview-as tabs
   compat.py          imports that differ between Wagtail versions (0.9)
   models.py          SeededSection (+ migrations: 0001, 0002 field_hashes)
@@ -918,5 +918,5 @@ block's default content into one HTML file and screenshotting it with headless C
 13. **Device widths on the canvas** — 1.x had code for tablet / mobile widths but no
     visible buttons for it (dead in the Layout tab); removed in 2.0. Could come back as a
     visible toggle if wanted.
-14. ~~**Page canvas (optional)**~~ — built (2.2, released with 2.1): listed page types
+14. ~~**Page canvas (optional)**~~ — done in 2.1.0 (planned as 2.2): listed page types
     without a StreamField. Plan and decisions: `docs/plans/v2.2.0.md`.

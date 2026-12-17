@@ -1,4 +1,4 @@
-"""The page canvas (``PRBLM_BUILDER_PAGE_CANVAS``, 2.2): find, in a rendered page, where each
+"""The page canvas (``PRBLM_BUILDER_PAGE_CANVAS``, 2.1): find, in a rendered page, where each
 field of the page shows, so a click there opens that field.
 
 For page types listed in ``PRBLM_BUILDER_PAGE_CANVAS`` that have **no** StreamField, the

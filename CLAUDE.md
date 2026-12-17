@@ -39,7 +39,7 @@ neutral generated).
   (CSS does the layout; JS only marks unpaired fields; built-ins = `pbk-form` class, site
   blocks via `PRBLM_BUILDER_SITE_BLOCK_COLUMNS` + `form-columns-site.css`; every block in
   the builder's section dialog via the `.pb-edit` rules).
-- `prblm_builder/pagecanvas.py` + `panels.PageCanvasPanel` + `templates/prblm_builder/page_canvas.html` + `static/prblm_builder/page-canvas.js` — the page canvas (`PRBLM_BUILDER_PAGE_CANVAS`, 2.2): listed page types **without** a StreamField show the whole page (rendered from the unsaved form by `views.page_canvas`); fields found by value (`markup`) or `{% prblm_field %}`; click → the panel moved into the dialog. Listed types **with** a StreamField get the builder on it.
+- `prblm_builder/pagecanvas.py` + `panels.PageCanvasPanel` + `templates/prblm_builder/page_canvas.html` + `static/prblm_builder/page-canvas.js` — the page canvas (`PRBLM_BUILDER_PAGE_CANVAS`, 2.1): listed page types **without** a StreamField show the whole page (rendered from the unsaved form by `views.page_canvas`); fields found by value (`markup`) or `{% prblm_field %}`; click → the panel moved into the dialog. Listed types **with** a StreamField get the builder on it.
 - `prblm_builder/chrome.py` — header/footer around the canvas (page hook → template setting → real page with `PREVIEW_FROM_PAGE` → default hook).
 - `prblm_builder/mixins.py` — `BuilderSettingsMixin` (section settings → Wagtail's settings area).
 - `prblm_builder/settings.py` — one reader per `PRBLM_BUILDER_*` setting (all optional).
@@ -105,8 +105,7 @@ User docs: `README.md` = what it is + quick start (links are absolute GitHub URL
 also the package page); `docs/GUIDE.md` = every feature in order; `docs/SETTINGS.md`,
 `docs/TROUBLESHOOTING.md` (by topic), `docs/UPGRADING.md`, `docs/DEVELOPMENT.md`. Put new
 user-facing docs in the matching file, not the README.
-Latest release **v2.0.1** (2.0 = one editor), merged into `main` on 2026-12-16. **2.1.0**
-and the 2.2 page canvas are built on branch `release-2.1`, to be released together, not released yet (plans `docs/plans/v2.1.0.md`, `docs/plans/v2.2.0.md`). Earlier plans in `docs/plans/`. Preview setup guide for users: `docs/PREVIEWS.md`. Pushing a `v*` tag attaches the wheel to the GitHub release (`.github/workflows/release.yml`). Copy-paste usage examples:
+Latest release **v2.1.0** (2026-12-17, branch `release-2.1`, merged into `main`): previews from the real page, Block library fixes, and the page canvas planned as "2.2" — released together as 2.1.0 (plans `docs/plans/v2.1.0.md`, `docs/plans/v2.2.0.md`). 2.0 = one editor. Earlier plans in `docs/plans/`. Preview setup guide for users: `docs/PREVIEWS.md`. Pushing a `v*` tag attaches the wheel to the GitHub release (`.github/workflows/release.yml`). Copy-paste usage examples:
 `docs/EXAMPLES.md` — its code lives in `tests/examples/` (keep them identical). Install in another project
 with `pip install "prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@<tag or branch>"` (the repo is public).
 Tests: `prblm_builder/tests/` (generic, shipped) + `tests/test_options.py` (needs the

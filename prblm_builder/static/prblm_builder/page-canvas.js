@@ -1,4 +1,4 @@
-/* prblm-builder — the page canvas (PRBLM_BUILDER_PAGE_CANVAS, 2.2): for page types without
+/* prblm-builder — the page canvas (PRBLM_BUILDER_PAGE_CANVAS, 2.1): for page types without
    a StreamField, the editor's first tab shows the whole page and a click on a part of it
    opens the fields it shows.
 
