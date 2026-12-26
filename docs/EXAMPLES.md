@@ -295,7 +295,7 @@ PRBLM_BUILDER_PAGE_PARENTS = ["home.HomePage"]
 
 ## 8. Header and footer in your base template
 
-Headers and Footers are created under **Page builder → Headers / Footers**. To show the
+Headers and Footers are created under **Prblm Builder → Headers / Footers**. To show the
 site-default ones (and the built-in blocks' styles) on your own pages too — the Builder page
 does this automatically:
 

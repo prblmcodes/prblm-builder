@@ -194,7 +194,7 @@ Pure introspection, no site-specific code.
   StreamField; listed models are enabled even outside `PRBLM_BUILDER_PAGE_MODELS`). One
   **without**: `integration.enable_canvas` makes its first tab a `PageCanvasPanel` holding
   that tab's panels (other tabs and the form class untouched). Decided: pages with any
-  StreamField keep the builder + Page tab, no click-to-edit (`docs/plans/v2.2.0.md`).
+  StreamField keep the builder + Page tab, no click-to-edit (`docs/plans/v2.1.0-page-canvas.md`).
 - `views.page_canvas` (POST, the whole edit form): the steps of Wagtail's own preview view
   (edit handler's form class, `parent_page`, `defer_required_fields`, `save(commit=False)`,
   placeholder title / slug, a realistic tree path for a new page) — written out because
@@ -216,6 +216,39 @@ Pure introspection, no site-specific code.
   auxclick prevented. The dialog borrows the part's panel DOM from the sidebar (a comment
   node keeps its place) — fields never leave the form. Failure → `pc-failed`: the sidebar
   full width = Wagtail's normal form, with the note.
+
+### Sidebar, page content around the sections, phones — `sidebar.js` (2.2)
+- `sidebar.js` is shared by both editors. `prblmSidebar(root, {showTab, onPhone})`: the
+  "‹ Hide" button (`.pb-collapse`) in `.pb-side-head` hides the sidebar (`.pb-collapsed`,
+  stored in localStorage `prblm-builder:sidebar`, the same for every page type); the round
+  `.pb-show` floating over the canvas's top-left corner (absolute in `.pb-wrap`, no grid
+  column) brings it back. The slide is a `grid-template-columns` transition to
+  `0 0 1fr` while the sidebar keeps its width and moves by `translateX(-100%)` (same
+  timing, so its right edge follows the column: no text re-wrapping); `visibility` hides
+  it at the end. Replaced 2.0's bottom-right "Wider preview". `prblmOnResize(el, fn)`:
+  a `ResizeObserver` on the canvas area (`.pb-stage` / `.pc-page`) — Wagtail's preview /
+  comments panel and its menu change the canvas's width without a window `resize`, which
+  was all 2.0–2.1 listened to (previews stayed at the old size until a reload).
+- **Phones (< 800px, `matchMedia`)**: `.pb-phone` on the root; the sidebar is hidden and
+  opens as a fixed full-screen sheet (`.pb-sheet-open`, `html.pb-sheet-lock`) from the
+  bottom bar `.pb-mbar` (`data-pb-sidebar-open="sections|page"`) or `.pb-show`. The
+  section toolbar would cover a short section, so on phones the selected section's
+  buttons live in the bottom bar (`[data-pb-mbar-sec]`, `paintMbar`); a second tap on the
+  selected section opens it; a tapped block is added below the selected section and the
+  sheet closes; Sortable is disabled (`setDragging`); the dialog is full screen and can't
+  be moved. Phone CSS in builder.css is scoped to `.pb-root` — the Block library reuses
+  `.pb-wrap` / `.pb-palette` and has its own phone rules in library.css.
+- **Page content around the sections** (`PREVIEW_FROM_PAGE` only):
+  `pageshell._content_around` re-parses the rendered page and keeps what's before the
+  first slot (`above`) / after the last (`below`) with their ancestors (so it keeps its
+  column), minus header / footer (configured selector **and** the guessed top-level ones —
+  a header from a template setting is still in the page), scripts, templates, body-level
+  SVG sprites; blank → `""`. `views.page_around` (POST) renders it from the unsaved form
+  like `page_canvas`, with the StreamField dropped from the POST (`<field>-count=0`, field
+  not required) so a half-filled section can't block it, and the real (possibly empty)
+  title put back after the placeholder. builder.js polls the form without the stream
+  fields, shows the parts in `.pb-around` hosts (fitted like sections, in the gap / overlap
+  order: header, above, sections, below, footer), read-only; a click opens the Page tab.
 
 ### Demo content engine — `demo.py` (0.7)
 `demo.build(block, name, real=True) -> (value, page)`, used for new sections
@@ -277,7 +310,7 @@ the previews and scope usage. Blocks and groups are ordered by usage (`registry.
 the page's site on multi-site projects).
 
 ### Admin section — `wagtail_hooks.py`
-A **Page builder** sidebar section (`SubmenuMenuItem`) whose items come from the
+A **Prblm Builder** sidebar section (`SubmenuMenuItem`; its name is `PRBLM_BUILDER_MENU_LABEL`, "Page builder" before 2.2) whose items come from the
 `register_prblm_builder_menu_item` hook: the core adds *Block library*; the blocks app
 adds *Theme* and *Header & footer*. Items that depend on a setting use a `MenuItem`
 subclass with `is_shown()` — Wagtail builds menus once, so returning `None` from the hook
@@ -302,11 +335,46 @@ would be cached forever.
   values are validated (hex colours, font lists stripped of `;{}<>\`).
 - **Headers & Footers** (0.4; 0.3 had a single per-site `SiteChrome`): `SiteHeader` /
   `SiteFooter` snippet models (name, `is_default`, one block each, pre-filled), listed under
-  Page builder. Canvas resolution lives in core `prblm_builder/chrome.py`:
+  Prblm Builder. Canvas resolution lives in core `prblm_builder/chrome.py`:
   `prblm_builder_chrome_for_page` hooks first (the blocks app answers for Builder pages
   from the page's `header_choice`/`footer_choice`: default / custom / site template /
   none), then the template setting, then `prblm_builder_chrome` hooks (site default).
   `{% prblm_header %}` / `{% prblm_footer %}` follow the same rules; an optional name picks one.
+- **Designs** (2.2): `HeaderBlock` / `FooterBlock` have a `design` `DesignChoiceBlock`
+  (in `builder_settings`; declared before `background` — Wagtail 7.0 and 8.1 order
+  children differently otherwise and the migration only matches one of them). Their
+  `Meta.prblm_designs = "design"` (+ `prblm_design_notes`) is read by
+  `registry.designs()` for **built-in blocks only** (a public option would be a 2.x
+  promise): the palette (`views._palette_items`, `data-design` → `new_section?design=`)
+  and the Block library list one entry per design; `registry.with_design` sets it on demo
+  content (`preview` / `new_section` `?design=`). Adding a Header / Footer: the snippet
+  viewsets' `add_view_class` (`blocks/wagtail_hooks.DesignCreateView`) renders
+  `design_gallery.html` until `?design=` is given, then the normal form with
+  `models.chrome_content(kind, design)`. Design values are stored in content — never
+  rename one, only add.
+- **Live preview on the Header / Footer form** (2.2): `blocks/panels.ChromePreviewPanel`
+  (in `SiteHeader` / `SiteFooter.panels`) + `chrome-preview.{js,css}`: posts the form's
+  `content-*` fields (or `site_template`) to `blocks.views.chrome_preview` (admin URL
+  `prblm_builder_blocks_chrome_preview`, needs add / change permission; only registered
+  site templates) — debounced on input / change and on DOM changes (blocks added /
+  moved) — and shows `previews.frame(...)` in an iframe at 1280 / 834 / 390, scaled.
+  Click → the form field whose value is that text (or the longest value inside it).
+  The panel's section is sticky below `.w-slim-header`. Chosen over editing headers on
+  the page canvas (a Header is shared by many pages and saves apart from the page).
+- **The site's own templates as Headers / Footers** (2.2): the template settings take one
+  path or `{name: path}`; core `chrome.templates()` / `all_templates()` (global + every
+  `PREVIEW_SITES` entry) / `is_registered()` — only registered paths are ever rendered
+  from a stored choice or a URL (`preview?chrome=…&site_template=` 404s otherwise).
+  `SiteHeader` / `SiteFooter.site_template` (blank = built from a design): its form
+  drops `content` and shows a template dropdown instead (decided from the instance, or
+  from the POST data); `render()` renders the template. The Add gallery has a card per
+  registered template (`?site_template=`). Builder pages store which one in
+  `header_site_template` / `footer_site_template` (dropdown value `site:<path>`; an empty
+  one — chosen before 2.2 — means the first). With several, `chrome.template_name()` (the
+  canvas of the site's own page types) asks the internal `PICK_HOOK`: the blocks app
+  answers with the site-default Header's template when it's a registered one, else the
+  first — a built-in default never replaces the site's template there (the live page's
+  own template decides what it shows; `{% prblm_header %}` in it follows the default).
 - **Builder page extras** (0.4): `PRBLM_BUILDER_PAGE_PARENTS` appends BuilderPage to the
   listed types' `subpage_types` at startup (resetting Wagtail's `_clean_subpage_models`
   cache to `None`). `PRBLM_BUILDER_PAGE_EXTRA_BLOCKS` is applied through
@@ -315,7 +383,7 @@ would be cached forever.
 - **Builder page** (`BuilderPage`): all 21 blocks; renders a standalone HTML document
   (`builder_page.html`: site header, sections, site footer) so it works without any site
   templates; overridable by path. `PRBLM_BUILDER_PAGE_TYPE` sets `is_creatable` at startup.
-- **Settings pages live under Page builder, not Settings:** registered with Wagtail's
+- **Settings pages live under Prblm Builder, not Settings:** registered with Wagtail's
   settings registry (edit view, per-site values, permissions) with names prefixed
   `prblm-builder-`; a `construct_settings_menu` hook removes them from Settings.
 - **Images / icons:** `{% pbk_image %}` renders a rendition, or an inline SVG placeholder
@@ -618,7 +686,7 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   site's tab options stay). Gotchas: rendering for the shell must not mutate the caller's
   page (copy it); a page template error only reaches us through `got_request_exception`.
   The "Page canvas" for pages without a StreamField (report item E) was planned as 2.2 and
-  then built on the same branch and released with it as 2.1.0 (`docs/plans/v2.2.0.md`): listed page
+  then built on the same branch and released with it as 2.1.0 (`docs/plans/v2.1.0-page-canvas.md`): listed page
   types without a StreamField show the whole page; fields are found by value, no template
   changes. Gotchas: Wagtail's date fields have a fixed width (overflowed the Page tab);
   focusing a date field opens its picker (the dialog focuses itself then); a dev server
@@ -631,6 +699,16 @@ of the code only calls these (never `django.conf.settings` directly). See §6.
   chrome note for a `chrome_for_page` hook claimed "not shared" when the hook rendered the
   shared template — the hook can now return `chrome.Shared(html, template=…)`. Lesson:
   test the Page tab with a `collapsed` panel and empty choosers, not only filled ones.
+- **2.2.0 — the editor in use (2026-12-27).** From testing 2.1 in the sandbox:
+  previews didn't re-fit after closing Wagtail's preview panel (only window `resize` was
+  watched); editors wanted to hide the sidebar on both editors; a mixed page (Articles:
+  title + intro + sections) showed its title and intro in Wagtail's preview but not on
+  the canvas (the shell kept only header / footer / wrappers); and nothing worked on a
+  phone. Decided in an interview (`docs/plans/v2.2.0.md`): ResizeObserver; one hide
+  button for both editors, remembered; the page's own content around the sections shown
+  read-only, live, click → Page tab; a phone layout below 800px with a bottom bar and
+  full-screen sheet / dialog. Gotcha: on a phone the floating section toolbar covered short
+  sections (a test tap hit Copy) — moved into the bottom bar.
 
 ---
 
@@ -735,11 +813,12 @@ previews unstyled.
 | `PRBLM_BUILDER_PREVIEW_CSS` | `[]` | Front-end CSS loaded in preview frames (static paths or URLs) |
 | `PRBLM_BUILDER_PREVIEW_JS` | `[]` | Front-end JS loaded in preview frames |
 | `PRBLM_BUILDER_PREVIEW_BODY_CLASS` | `""` | Class on the preview `<body>` |
-| `PRBLM_BUILDER_HEADER_TEMPLATE` | `""` | Site header template shown atop the canvas |
-| `PRBLM_BUILDER_FOOTER_TEMPLATE` | `""` | Site footer template shown below the canvas |
+| `PRBLM_BUILDER_HEADER_TEMPLATE` | `""` | Site header template shown atop the canvas; 2.2: or `{name: template}` for several |
+| `PRBLM_BUILDER_FOOTER_TEMPLATE` | `""` | Site footer template shown below the canvas; 2.2: or several by name |
 | `PRBLM_BUILDER_FIELD_NAMES` | `("body",)` | StreamField name(s) to build, priority order |
 | `PRBLM_BUILDER_PAGE_MODELS` | `None` | `None` = auto-detect; or `["app.Model", …]` |
 | `PRBLM_BUILDER_DEMO` | `True` | The admin-only Block library |
+| `PRBLM_BUILDER_MENU_LABEL` | `"Prblm Builder"` | Name of the admin sidebar section (2.2; "Page builder" before) |
 | `PRBLM_BUILDER_EXCLUDE_TEMPLATE_PREFIXES` | `()` | Block template prefixes to hide |
 | `PRBLM_BUILDER_INDEX_SCAN_LIMIT` | `500` | Pages/model scanned for real demo content |
 | `PRBLM_BUILDER_EXCLUDE_BLOCKS` | `()` | Hide blocks by name or dotted class path (0.2) |
@@ -837,9 +916,10 @@ prblm_builder/                the installable app (what the wheel ships)
   mixins.py          BuilderSettingsMixin
   assets.py          installed version for ?v= on static URLs
   settings.py        PRBLM_BUILDER_* readers (all optional)
-  wagtail_hooks.py   admin URLs, Page builder menu, form-columns assets
-  templates/prblm_builder/  layout_panel.html (the builder), demo.html
+  wagtail_hooks.py   admin URLs, Prblm Builder menu, form-columns assets
+  templates/prblm_builder/  layout_panel.html (the builder), page_canvas.html, demo.html, _sidebar_*.html, _around.html
   static/prblm_builder/     builder.css, library.css (Block library page), builder.js, stream-hook.js, frames.js, fold.js,
+                            sidebar.js (hide / show, phones, re-fit; 2.2), page-canvas.js,
                             form-columns.*, vendor/sortable.min.js
   tests/test_builder.py     generic integration tests (shipped)
 tests/                        test project (repo only, not shipped)
@@ -919,4 +999,4 @@ block's default content into one HTML file and screenshotting it with headless C
     visible buttons for it (dead in the Layout tab); removed in 2.0. Could come back as a
     visible toggle if wanted.
 14. ~~**Page canvas (optional)**~~ — done in 2.1.0 (planned as 2.2): listed page types
-    without a StreamField. Plan and decisions: `docs/plans/v2.2.0.md`.
+    without a StreamField. Plan and decisions: `docs/plans/v2.1.0-page-canvas.md`.

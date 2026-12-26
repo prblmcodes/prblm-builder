@@ -12,8 +12,12 @@ stays inside the edit form, so the page saves exactly as Wagtail saves it.{% end
     The full error is in the prblm_builder log.</span>
   </div>
   <div class="pb-wrap">
-    <aside class="pb-palette" aria-label="Page fields">
-      <p class="pb-palette-title">Page</p>
+    {% include "prblm_builder/_sidebar_show.html" %}
+    <aside class="pb-palette" id="pb-sidebar" aria-label="Page fields">
+      <div class="pb-side-head">
+        <p class="pb-palette-title">Page</p>
+        {% include "prblm_builder/_sidebar_close.html" %}
+      </div>
       <p class="pc-hint">Click a part of the page to edit it, or edit any field here.</p>
       <div class="pb-pagetab pc-fields">
         {% for child, identifier, part in canvas_parts %}
@@ -34,6 +38,9 @@ stays inside the edit form, so the page saves exactly as Wagtail saves it.{% end
         <div class="pc-loading" data-pc-loading>Loading the page…</div>
       </div>
     </main>
+    <div class="pb-mbar" role="group" aria-label="Page">
+      <button type="button" class="pb-btn" data-pb-sidebar-open aria-controls="pb-sidebar">All page fields</button>
+    </div>
   </div>
   <div class="pb-modal" data-pb-modal hidden>
     <div class="pb-modal-backdrop" data-pb-backdrop></div>
@@ -51,4 +58,5 @@ stays inside the edit form, so the page saves exactly as Wagtail saves it.{% end
     </div>
   </div>
 </div>
+<script src="{% prblm_static 'prblm_builder/sidebar.js' %}" defer></script>
 <script src="{% prblm_static 'prblm_builder/page-canvas.js' %}" defer></script>

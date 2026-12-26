@@ -143,11 +143,20 @@ def _palette(stream_block, site=None):
         kkey = registry.KIND_KEYS[kind]
         out.append({"kind": kind, "key": kkey, "short": registry.KIND_SHORT[kind], "groups": [
             {"group": g, "key": f"{kkey}:{slugify(g)}",
-             "blocks": [{"type": n, "label": lbl, "description": registry.block_description(b),
-                         "incomplete": _new_section_problem(n, b)}
-                        for (n, b, lbl) in items]}
+             "blocks": [item for (n, b, lbl) in items for item in _palette_items(n, b, lbl)]}
             for g, items in groups]})
     return out
+
+
+def _palette_items(name, block, label):
+    """One palette entry for a block, or one per design (built-in Header / Footer, 2.2)."""
+    base = {"type": name, "label": label, "description": registry.block_description(block),
+            "incomplete": _new_section_problem(name, block), "design": ""}
+    _field, choices = registry.designs(block)
+    if not choices:
+        return [base]
+    return [{**base, "design": v, "label": registry.design_label(label, lbl),
+             "description": registry.design_note(block, v) or base["description"]} for v, lbl in choices]
 
 
 def _new_section_problem(name, block):
@@ -371,6 +380,9 @@ def builder_context(request, instance, form=None, field_name=None):
             "canvasWidth": cfg.canvas_width(),
             "canvasHeight": cfg.canvas_height(),
             "canvasOverlap": bool(site_config(site=site)["canvas_overlap"]),
+            # The page's own content around the sections (PREVIEW_FROM_PAGE, 2.2).
+            "around": (f"{reverse('prblm_builder:page_around')}?{scope}"
+                       if _around_on(request, page, model) else ""),
         },
         "shell_error": _shell_error(request, page, None if page else model),
         "page_options": page_options,
@@ -386,6 +398,13 @@ def builder_context(request, instance, form=None, field_name=None):
         "restore_seeded": form.data.get("_pb_seeded", "") if getattr(form, "is_bound", False) else "",
         "restore_copies": form.data.get("_pb_copies", "") if getattr(form, "is_bound", False) else "",
     }
+
+
+def _around_on(request, page=None, model=None):
+    """Whether the canvas shows the page's own content around the sections: previews come
+    from the real page, and it could be rendered."""
+    shell = _shell(request, page, None if page else model)
+    return shell is not None and shell.ok
 
 
 def _shell_error(request, page=None, model=None):
@@ -445,7 +464,7 @@ def new_section(request):
         block = stream_block.child_blocks.get(name)
         if block is None:
             raise Http404(f"Unknown block {name!r}")
-        value = demo_mod.build(block, name)[0]
+        value = registry.with_design(block, demo_mod.build(block, name)[0], request.GET.get("design"))
         seeded = demo_mod.seeded_info(block, block.get_prep_value(value))
     return JsonResponse({"type": name, "label": registry.block_label(name, block),
                          "state": block.get_form_state(value), "seeded": seeded})
@@ -580,6 +599,16 @@ def demo(request):
                            "models": " ".join(registry.model_label(m) for m, _n in e["models"]),
                            "src": (f"?model={registry.model_label(model)}&field={field}"
                                    f"&block={model_name}&demo=1&trim=1{site_param}")})
+                _field, choices = registry.designs(block)
+                if choices:
+                    # One card per design (built-in Header / Footer, 2.2); "Used on" counts
+                    # pages using the block in any design.
+                    card = ok.pop()
+                    for v, lbl in choices:
+                        ok.append({**card, "label": registry.design_label(card["label"], lbl),
+                                   "description": registry.design_note(block, v) or card["description"],
+                                   "id": f"{card['id']}--{v}", "any_design": True,
+                                   "src": f"{card['src']}&design={v}"})
             if ok:
                 entry = {"kind": kind, "group": g, "key": f"{kkey}:{slugify(g)}", "blocks": ok}
                 groups.append(entry)
@@ -611,6 +640,8 @@ def demo(request):
         "site_label": dict(site_choices).get(site_host, "") if site_choices else "",
         "site_scoped": usage_site is not None,
         "canvas_height": cfg.canvas_height(),
+        "canvas_width": cfg.canvas_width(),
+        "menu_label": cfg.menu_label(),
     })
 
 
@@ -658,7 +689,9 @@ def preview(request):
     ``POST ?page=<id>|model=<app.Model>`` with one section's form fields (renumbered as
     the field's only section, ``<field>-count=1``) → that section as it is in the editor
     right now, unsaved.
-    ``GET  ?…&chrome=header|footer`` → the site's header / footer around the page.
+    ``GET  ?…&chrome=header|footer`` → the site's header / footer around the page;
+    ``&site_template=<path>`` → that one of the site's registered header / footer templates
+    (2.2: the Header / Footer gallery; any other path → 404).
     """
     # Lets the site's template tags (analytics, tracking, SEO) skip themselves in previews.
     request.is_prblm_preview = True
@@ -667,7 +700,13 @@ def preview(request):
     chrome_kind = request.GET.get("chrome")
     if chrome_kind in ("header", "footer"):
         request.is_preview = True
-        html = chrome.html(chrome_kind, request, page, None if page else model)
+        wanted = request.GET.get("site_template")
+        if wanted:
+            if not chrome.is_registered(chrome_kind, wanted, page, request):
+                raise Http404("Not a registered header / footer template.")
+            html = chrome.template_html(chrome_kind, request, page, path=wanted)
+        else:
+            html = chrome.html(chrome_kind, request, page, None if page else model)
         # Nothing to show → an empty frame (the canvas hides it), not an error page.
         return HttpResponse(previews.frame("" if _is_blank(html) else html, request, page=page,
                                            shell=shell))
@@ -699,6 +738,7 @@ def preview(request):
     # title / header_image / excerpt) render fully instead of an empty band.
     from . import demo as demo_mod
     value, src_page = demo_mod.build(block, block_name)
+    value = registry.with_design(block, value, request.GET.get("design"))
     if request.GET.get("trim") == "1":
         value = previews.trim_for_demo(block, value)
     html = _render_block_safe(block, value, request, src_page or page)
@@ -794,6 +834,64 @@ def page_canvas(request):
                        exc_info=True)
         return JsonResponse({"ok": False, "error": f"{type(e).__name__}: {e}"[:400]})
     return JsonResponse({"ok": True, "html": html})
+
+
+@require_http_methods(["POST"])
+def page_around(request):
+    """The page's own content before and after its sections (a title and an intro the
+    template renders above the StreamField…; 2.2), for the builder's canvas with
+    ``PRBLM_BUILDER_PREVIEW_FROM_PAGE``: rendered from the editor's unsaved form (POSTed as
+    is), so it follows the Page tab while you type. Read-only on the canvas. JSON:
+    ``{"ok": true, "above", "below"}`` (each a whole preview page, or ``""``);
+    ``{"ok": false, "invalid": true, "error"}`` while a field's value can't be used;
+    ``{"ok": false, "error"}`` when the page can't be rendered."""
+    import uuid
+
+    from . import pageshell
+    from .sites import config as site_config, site_for
+    request.is_prblm_preview = True
+    page, parent = _canvas_object(request)
+    field_name, stream_block = registry.stream_block_for(type(page))
+    if stream_block is None:
+        raise Http404("This page type has no builder.")
+    conf = site_config(page if page.pk else None, request, site_for(page if page.pk else parent, request))
+    if not conf.get("from_page"):
+        raise Http404("Previews from the real page are off.")
+    data = request.POST.copy()
+    # The sections aren't needed (the render puts a placeholder in their place), so a
+    # section with a value that can't be used yet doesn't stop the title from updating.
+    for key in [k for k in data if k.startswith(field_name + "-")]:
+        del data[key]
+    data[f"{field_name}-count"] = "0"
+    title = data.get("title", "")
+    if not title:
+        data["title"] = "Placeholder title"
+    if not data.get("slug"):
+        data["slug"] = str(uuid.uuid4())
+    form_class = type(page).get_edit_handler().get_form_class()
+    form = form_class(data, instance=page, parent_page=parent, for_user=request.user)
+    if hasattr(form, "defer_required_fields"):
+        form.defer_required_fields()
+    if field_name in form.fields:
+        form.fields[field_name].required = False
+    if not form.is_valid():
+        return JsonResponse({"ok": False, "invalid": True, "error": _form_problem(form)})
+    try:
+        form.save(commit=False)
+        page.title = title               # a new page's empty title stays empty on the canvas
+        if not page.pk and parent is not None:
+            page.set_url_path(parent)
+        html = pageshell._render(page, request, field_name, stream_block)
+        shell = pageshell.parse(html, conf.get("header_selector"), conf.get("footer_selector"), page)
+    except Exception as e:
+        logger.warning("prblm-builder: couldn't render %s for the content around its sections",
+                       type(page).__name__, exc_info=True)
+        return JsonResponse({"ok": False, "error": f"{type(e).__name__}: {e}"[:400]})
+    return JsonResponse({
+        "ok": True,
+        "above": previews.shell_frame(shell.above, shell) if shell.above else "",
+        "below": previews.shell_frame(shell.below, shell) if shell.below else "",
+    })
 
 
 def _canvas_panel(model):

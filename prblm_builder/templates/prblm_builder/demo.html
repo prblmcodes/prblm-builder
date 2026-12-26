@@ -85,7 +85,7 @@
 <body class="pb" data-fold-store="library">
   <header class="pb-bar">
     <a class="pb-back" href="{{ admin_home }}" title="Back to the admin" aria-label="Back to the admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
-    <div class="pb-title"><span class="pb-kicker">Page builder</span><h1>Block library</h1></div>
+    <div class="pb-title"><span class="pb-kicker">{{ menu_label }}</span><h1>Block library</h1></div>
     <div class="pb-devices" id="bl-devices" role="group" aria-label="Preview width">
       <button type="button" data-device="desktop" class="active" title="Desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="1.5"/><path d="M8 20h8M12 17v3"/></svg></button>
       <button type="button" data-device="tablet" title="Tablet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg></button>
@@ -93,7 +93,7 @@
     </div>
   </header>
 
-  <div class="pb-wrap" data-preview-url="{{ preview_url }}" data-canvas-height="{{ canvas_height }}">
+  <div class="pb-wrap" data-preview-url="{{ preview_url }}" data-canvas-height="{{ canvas_height }}" data-canvas-width="{{ canvas_width }}">
     <aside class="pb-palette">
       <p class="pb-palette-title">Sections</p>
       <input type="search" id="bl-search" class="pb-search" placeholder="Search sections…" autocomplete="off">
@@ -196,7 +196,7 @@
                   {% if b.added_on %}<p class="bl-card-where">Can be added on: {{ b.added_on|join:", " }}</p>{% endif %}</div>
                 <div class="bl-card-side">
                 {% if b.used %}
-                  <details class="bl-usage"><summary>Used on {{ b.used }} page{{ b.used|pluralize }}{% if site_scoped %} of this site{% endif %}</summary>
+                  <details class="bl-usage"><summary>Used on {{ b.used }} page{{ b.used|pluralize }}{% if site_scoped %} of this site{% endif %}{% if b.any_design %} (any design){% endif %}</summary>
                     <ul>{% for p in b.pages %}<li><a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.title }}</a></li>{% endfor %}
                     {% if b.used > b.pages|length %}<li>…{{ b.used }} pages in all</li>{% endif %}</ul>
                   </details>
@@ -256,13 +256,25 @@
       // Same measuring as the canvas (frames.js): the frame keeps a viewport at least
       // PRBLM_BUILDER_CANVAS_HEIGHT tall (vh sizes), the card shows the measured part.
       var VH = parseInt(document.querySelector(".pb-wrap").dataset.canvasHeight, 10) || 900;
+      // On a phone (below 800px) the cards are narrower than the Desktop / Tablet widths: the
+      // section renders at that width (PRBLM_BUILDER_CANVAS_WIDTH / 834px), scaled down to the
+      // card, like the builder's canvas. Mobile, and wider screens, render at the card's width.
+      var CW = parseInt(document.querySelector(".pb-wrap").dataset.canvasWidth, 10) || 1280;
+      var phoneMq = window.matchMedia ? window.matchMedia("(max-width: 799px)") : null;
+      function deviceWidth(){
+        if(!phoneMq || !phoneMq.matches) return 0;
+        var dv = main.getAttribute("data-device");
+        return dv === "desktop" ? CW : dv === "tablet" ? 834 : 0;
+      }
       function fit(f){ try{
         var d=f.contentDocument, wrap=f.parentNode; if(!d||!d.body||!window.prblmFrames) return;
+        var dw = deviceWidth(), avail = wrap.clientWidth, s = 1;
+        if(dw && avail && avail < dw){ s = avail / dw; f.style.width = dw + "px"; } else f.style.width = "";
         if((parseFloat(f.style.height)||0) < VH) f.style.height = VH + "px";
         var m = window.prblmFrames.measureFrame(f, false);
         if(m.top + m.height > parseFloat(f.style.height) && (f._g = (f._g||0) + 1) <= 3) f.style.height = (m.top + m.height) + "px";
-        f.style.transform = m.top ? "translateY(" + (-m.top) + "px)" : "";
-        wrap.style.height = m.height + "px";
+        f.style.transform = (s !== 1 ? "scale(" + s + ") " : "") + (m.top ? "translateY(" + (-m.top) + "px)" : "");
+        wrap.style.height = (m.height * s) + "px";
       }catch(e){} }
       var io = ("IntersectionObserver" in window) ? new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ var f=e.target; if(!f.src&&f.dataset.src) f.src=f.dataset.src; io.unobserve(f); } }); }, {rootMargin:"500px 0px"}) : null;
       document.querySelectorAll(".bl-frame").forEach(function(f){
@@ -275,7 +287,11 @@
       document.addEventListener("prblm-builder:fold", function(e){ if(!e.detail.folded) setTimeout(function(){ main.querySelectorAll(".bl-frame").forEach(fit); },60); });
       /* device toggle */
       var db=document.querySelectorAll("#bl-devices button");
-      db.forEach(function(b){ b.addEventListener("click", function(){ db.forEach(function(x){x.classList.remove("active");}); b.classList.add("active"); main.setAttribute("data-device", b.dataset.device); setTimeout(function(){ main.querySelectorAll(".bl-frame").forEach(fit); },240); }); });
+      function device(name){ db.forEach(function(x){ x.classList.toggle("active", x.dataset.device === name); }); main.setAttribute("data-device", name); }
+      db.forEach(function(b){ b.addEventListener("click", function(){ device(b.dataset.device); setTimeout(function(){ main.querySelectorAll(".bl-frame").forEach(fit); },240); }); });
+      // Phones start on Mobile; Desktop / Tablet then show those layouts, scaled down.
+      if(phoneMq && phoneMq.matches) device("mobile");
+      var refit=null; window.addEventListener("resize", function(){ clearTimeout(refit); refit=setTimeout(function(){ main.querySelectorAll(".bl-frame").forEach(fit); },150); });
       /* search + used / not used filter */
       var s=document.getElementById("bl-search"), none=document.getElementById("bl-none"), filter="all", kind="all";
       var ptype=document.getElementById("bl-ptype");

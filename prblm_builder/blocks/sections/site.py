@@ -2,9 +2,22 @@
 from wagtail import blocks
 from wagtail.images.blocks import ImageChooserBlock
 
-from .base import BackgroundBlock, LinkBlock, SocialChoiceBlock, link, SectionBlock
+from .base import BackgroundBlock, DesignChoiceBlock, LinkBlock, SocialChoiceBlock, link, SectionBlock
 
 T = "prblm_builder/blocks/"
+
+# Designs (2.2) — never rename a value: it's stored in sites' content. Only add.
+HEADER_DESIGNS = [("classic", "Classic"), ("centred", "Centred"), ("minimal", "Minimal")]
+FOOTER_DESIGNS = [("columns", "Columns"), ("simple", "Simple"), ("centred", "Centred")]
+# One line each, for the gallery shown when adding a Header / Footer.
+DESIGN_NOTES = {
+    "header": {"classic": "Logo on the left, the menu and the button on the right.",
+               "centred": "Logo in the middle, the menu in a row below it, the button on the right.",
+               "minimal": "Logo and button; the menu opens from a menu button, on every screen."},
+    "footer": {"columns": "Logo and description, link columns, social links and copyright.",
+               "simple": "One compact row: logo, links and social icons, copyright below.",
+               "centred": "Logo, description, links and social icons stacked in the middle."},
+}
 
 
 class MenuItemBlock(LinkBlock):
@@ -31,6 +44,9 @@ class HeaderBlock(SectionBlock):
                        help_text="Optional highlighted button on the right. Clear the label to hide it.")
     sticky = blocks.BooleanBlock(required=False, default=False,
                                  help_text="Keep the header at the top of the screen while scrolling.")
+    design = DesignChoiceBlock(HEADER_DESIGNS, help_text=(
+        "Classic: logo left, menu right. Centred: logo in the middle, the menu below it. "
+        "Minimal: logo and button, the menu behind a menu button. Switching keeps the content."))
     background = BackgroundBlock()
 
     class Meta:
@@ -39,6 +55,9 @@ class HeaderBlock(SectionBlock):
         label = "Header"
         description = "Logo or site name, menu with dropdowns and a button; collapses on mobile."
         group = "Site structure"
+        builder_settings = ["design", "background", "anchor_id"]
+        prblm_designs = "design"
+        prblm_design_notes = DESIGN_NOTES["header"]
 
 
 class FooterColumnBlock(blocks.StructBlock):
@@ -73,6 +92,9 @@ class FooterBlock(SectionBlock):
     copyright = blocks.CharBlock(
         required=False, default="Your company name. All rights reserved.",
         help_text="The © symbol and current year are added automatically.")
+    design = DesignChoiceBlock(FOOTER_DESIGNS, help_text=(
+        "Columns: description and link columns. Simple: one compact row of links. "
+        "Centred: everything stacked in the middle. Switching keeps the content."))
     background = BackgroundBlock(default="dark")
 
     class Meta:
@@ -81,3 +103,6 @@ class FooterBlock(SectionBlock):
         label = "Footer"
         description = "Logo, short description, link columns, social links and copyright."
         group = "Site structure"
+        builder_settings = ["design", "background", "anchor_id"]
+        prblm_designs = "design"
+        prblm_design_notes = DESIGN_NOTES["footer"]

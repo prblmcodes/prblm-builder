@@ -7,7 +7,10 @@ Resolution order for a page (``kind`` is "header" or "footer"):
    Wrap the HTML in ``Shared(html, template=...)`` when it's the site's shared
    header/footer (the Page tab then says so). The optional blocks app uses this hook for
    its Builder page.
-2. The site's own template: ``PRBLM_BUILDER_HEADER_TEMPLATE`` / ``_FOOTER_TEMPLATE``.
+2. The site's own template: ``PRBLM_BUILDER_HEADER_TEMPLATE`` / ``_FOOTER_TEMPLATE`` — one
+   template, or several by name (``{"Main": "site/header.html", "Campaign": …}``, 2.2).
+   With several, the canvas uses the one the site-default Header points to (blocks app,
+   ``PICK_HOOK``), else the first.
 3. With ``PRBLM_BUILDER_PREVIEW_FROM_PAGE``: the header/footer of the site's real rendered
    page (``PRBLM_BUILDER_HEADER_SELECTOR`` / ``_FOOTER_SELECTOR``, else its top-level
    ``<header>`` / ``<footer>``) — see ``pageshell``.
@@ -41,21 +44,90 @@ class Shared(SafeString):
         obj.template = template or ""
         return obj
 DEFAULT_HOOK = "prblm_builder_chrome"
+# Internal (not a public hook): the blocks app names which registered template the
+# site-default Header / Footer points to — ``fn(kind, paths) -> path or None``.
+PICK_HOOK = "_prblm_builder_pick_site_template"
+
+
+def templates(kind, page=None, request=None):
+    """The site's own header/footer templates for this page's site, in order:
+    ``[(name, path), …]`` — ``name`` is ``""`` for the one-template form of the setting.
+    ``[]`` when none is registered."""
+    from .sites import config
+    return _as_list(config(page, request)[f"{kind}_template"])
+
+
+def _as_list(value):
+    if not value:
+        return []
+    if isinstance(value, dict):
+        return [(str(k), str(v)) for k, v in value.items() if v]
+    if isinstance(value, (list, tuple)):
+        return [(str(k), str(v)) for k, v in value if v]
+    return [("", str(value))]
+
+
+def all_templates(kind):
+    """Every registered header/footer template — the global setting's, then each
+    ``PRBLM_BUILDER_PREVIEW_SITES`` entry's — without repeats: ``[(name, path), …]``."""
+    from . import settings as cfg
+    found = _as_list(cfg.header_template() if kind == "header" else cfg.footer_template())
+    for entry in (cfg.preview_sites() or {}).values():
+        if isinstance(entry, dict):
+            found += _as_list(entry.get(f"{kind}_template"))
+    out, seen = [], set()
+    for name, path in found:
+        if path not in seen:
+            seen.add(path)
+            out.append((name, path))
+    return out
+
+
+def is_registered(kind, path, page=None, request=None):
+    """Whether ``path`` is one of the registered header/footer templates (only those are
+    ever rendered from a choice or a URL)."""
+    return bool(path) and (any(p == path for _n, p in templates(kind, page, request))
+                           or any(p == path for _n, p in all_templates(kind)))
+
+
+def template_label(kind, path, page=None, request=None):
+    """The name a registered template has in the setting (``""`` for the single form)."""
+    return next((n for n, p in templates(kind, page, request) if p == path), "")
 
 
 def template_name(kind, page=None, request=None):
-    """The site's own header/footer template for this page's site (``""`` if none)."""
-    from .sites import config
-    return config(page, request)[f"{kind}_template"]
+    """The site's own header/footer template the canvas uses for this page's site (``""``
+    if none): with several, the one the site-default Header / Footer points to, else the
+    first."""
+    found = templates(kind, page, request)
+    if not found:
+        return ""
+    paths = [p for _n, p in found]
+    if len(paths) > 1:
+        for fn in hooks.get_hooks(PICK_HOOK):
+            try:
+                picked = fn(kind, paths)
+            except Exception:
+                logger.warning("prblm-builder: couldn't read the default %s", kind, exc_info=True)
+                picked = None
+            if picked in paths:
+                return picked
+    return paths[0]
 
 
-def template_html(kind, request, page=None):
-    """The site's own header/footer template, rendered (``""`` if not configured)."""
-    tmpl = template_name(kind, page, request)
+def render_template(path, request, page=None):
+    """A header/footer template rendered with the page as context."""
+    ctx = {"page": page, "self": page} if page is not None else {}
+    return render_to_string(path, ctx, request=request)  # request → context processors
+
+
+def template_html(kind, request, page=None, path=None):
+    """The site's own header/footer template, rendered (``""`` if not configured).
+    ``path``: one of the registered templates (others are ignored)."""
+    tmpl = path if path and is_registered(kind, path, page, request) else template_name(kind, page, request)
     if not tmpl:
         return ""
-    ctx = {"page": page, "self": page} if page is not None else {}
-    return render_to_string(tmpl, ctx, request=request)  # request → context processors
+    return render_template(tmpl, request, page)
 
 
 def html(kind, request, page=None, model=None):

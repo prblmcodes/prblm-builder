@@ -16,7 +16,7 @@ can't be previewed are listed at the bottom with the reason — and check the
 
 | Symptom | Likely cause / fix |
 |---|---|
-| Which version is running? | Open **Page builder** in the admin menu: the version is at the foot of the menu (e.g. "prblm-builder v2.0.1"; 1.0+). Wagtail's is under **Settings**. Also `python -c "import prblm_builder; print(prblm_builder.__version__)"`. |
+| Which version is running? | Open **Prblm Builder** in the admin menu: the version is at the foot of the menu (e.g. "prblm-builder v2.0.1"; 1.0+). Wagtail's is under **Settings**. Also `python -c "import prblm_builder; print(prblm_builder.__version__)"`. |
 | `pip install` leaves the old version | Same version number already installed → add `--force-reinstall --no-deps`. |
 | Canvas blank on a server | `collectstatic` not run. |
 | Warning `prblm_builder.W001` | Remove `PRBLM_BUILDER_SEED_NEW_BLOCKS` from your settings. |
@@ -67,6 +67,12 @@ can't be previewed are listed at the bottom with the reason — and check the
 | No header / footer on the canvas: they're written into `base.html` | `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` takes them from the page; if they aren't top-level `<header>` / `<footer>`, set `PRBLM_BUILDER_HEADER_SELECTOR` / `_FOOTER_SELECTOR`. |
 | "Previews couldn't use the real page" above the sections, or in the Block library | Rendering the page for `PRBLM_BUILDER_PREVIEW_FROM_PAGE` failed (the error is shown, the traceback is in the `prblm_builder` log); previews use the preview settings meanwhile. Open the page itself or Wagtail's preview: the same error usually shows there. |
 | The real-page header is the wrong one (e.g. an article's) or missing | Set `PRBLM_BUILDER_HEADER_SELECTOR` to a CSS selector for it (`""` = none). |
+| The page's title / intro (above the sections) shows in Wagtail's preview but not on the canvas | The canvas shows what your template renders around the sections only with `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` (2.2). Edit those fields in the sidebar's **Page** tab. |
+| The site's header (or a menu) shows twice: as the header and again above the sections | It isn't a top-level `<header>` in your page → set `PRBLM_BUILDER_HEADER_SELECTOR` (same for footers below the sections). |
+| Clicking the title or intro on the canvas doesn't edit it | Expected: the page's own content is read-only on the builder's canvas; the click opens the **Page** tab, where the fields are. |
+| Previews stay narrow after closing Wagtail's preview panel | Fixed in 2.2 — upgrade; until then, reload the editor. |
+| On a phone the page on the canvas is very small | Expected: it's the desktop page, scaled to the screen. Pinch to zoom in; tap a section, then tap it again to edit it. |
+| Where's the "Wider preview" button? | Replaced in 2.2 by the **‹ Hide** button next to the sidebar's tabs; the round button at the canvas's top left brings the sidebar back. |
 | "Previews may not look like the site" in the Block library | A real page of yours loads stylesheets `PRBLM_BUILDER_PREVIEW_CSS` doesn't (or the other way round): update the setting, or use `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True`. |
 | Gaps between sections differ from the page (Tailwind `space-y-…` on the wrapper) | Expected with the real-page mode too: only each section's own margins count. |
 | Fonts/colours differ from the site | Your CSS relies on `<body>` classes → set `PRBLM_BUILDER_PREVIEW_BODY_CLASS`. |

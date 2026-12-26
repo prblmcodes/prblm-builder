@@ -1,5 +1,75 @@
 # Changelog
 
+## 2.2.0 — 2026-12-27
+
+From testing 2.1 in the editor: the canvas keeps its fit when Wagtail's panels open and
+close, the sidebar can be hidden, mixed pages show their own content, and the editor
+works on phones. The built-in Header and Footer come in several designs, have a live
+preview on their form, and can be your site's own header / footer templates. With the
+built-in blocks app, run `migrate` (one migration, no data changes); no setting needs
+changing — see
+[2.1 → 2.2](docs/UPGRADING.md#notes-per-version).
+
+**Added**
+- **Header and Footer designs** (built-in blocks): the Header comes as **Classic**
+  (today's), **Centred** and **Minimal**, the Footer as **Columns** (today's), **Simple**
+  and **Centred** — the same content laid out differently, so switching keeps it (the
+  block's new **Design** field). Adding a Header / Footer (Prblm Builder → Headers /
+  Footers) starts with a gallery of the designs. The builder's list and the Block library
+  show each design as its own entry ("Header — Centred"). Existing Headers / Footers stay
+  Classic / Columns. Migration `prblm_builder_blocks.0004` (block definitions only).
+- **Live preview on the Header / Footer form**: the header / footer as the site shows it,
+  updated as you type, at Desktop / Tablet / Phone width, kept in view while you scroll;
+  click a text in it to jump to its field.
+- **Your site's own headers / footers, several and as Headers / Footers**:
+  `PRBLM_BUILDER_HEADER_TEMPLATE` / `_FOOTER_TEMPLATE` also take several templates by
+  name (`{"Main": "…", "Campaign": "…"}`; a single path still works, also per site). The
+  Add gallery has a **Your site's header** card for each: such a Header shows the
+  template (no content fields — it's edited in code) and can be the site default or
+  chosen by name. Builder pages list each template in their Header / Footer dropdown
+  (pages that chose "My site's own" before keep the first). With several, the canvas of
+  your own page types shows the one the site-default Header shows, else the first.
+  New fields `site_template` (Headers / Footers) and `header_site_template` /
+  `footer_site_template` (Builder pages), in the same migration `0004`.
+- **Phones and small tablets** (below 800px wide): the canvas takes the whole width (the
+  page at desktop size, scaled down; pinch to zoom). The sidebar opens as a full-screen
+  sheet from a bottom bar (**Add section**, **Page**; on the page canvas **All page
+  fields**) or the round button at the canvas's top left. A block tapped in the sheet is added below the
+  selected section. Tap a section to select it (its buttons — move up / down, edit,
+  duplicate, remove — are in the bottom bar), tap it again to edit it; the section dialog
+  is full screen and fits the screen's width. No dragging on phones. The Block library
+  stacks its list above the cards and starts on **Mobile**; **Desktop** and **Tablet**
+  show those layouts scaled down to the phone's width.
+- **The page's own content around the sections**, with `PRBLM_BUILDER_PREVIEW_FROM_PAGE`:
+  what a page's template shows above and below its StreamField (a title, an intro…) is on
+  the canvas, rendered from the unsaved form so it follows the Page tab while you type.
+  It's read-only there: hover says "Page fields · edit in the Page tab", a click opens the
+  Page tab. The site's header and footer aren't part of it.
+- **Hide the sidebar** with the small **‹ Hide** button next to its tabs, in the builder
+  and on the page canvas: it slides away and the canvas takes the whole width; a round
+  button floating at the canvas's top left brings it back. The browser remembers the
+  choice.
+
+**Changed**
+- The plugin's admin sidebar section is called **Prblm Builder** (was **Page builder**),
+  also above the Block library's title. New setting `PRBLM_BUILDER_MENU_LABEL` names it
+  differently (e.g. `"Page builder"` to keep the old name). The app's name in Wagtail's
+  group permissions is "Prblm Builder" too. Addresses (`/admin/page-builder/…`) are
+  unchanged.
+- The bottom-right **Wider preview** button is gone: the sidebar's **Hide** button does
+  the same.
+- Wagtail's comment **+** buttons in the sidebar and the section dialog sit at the end of
+  each field's label row (inside the title field) instead of beside the field, so the
+  fields use the whole width.
+
+**Fixed**
+- The canvas didn't re-fit when its area changed size without the window changing:
+  opening or closing Wagtail's preview or comments panel, its side menu. Previews stayed
+  at the old size until a reload; they now follow the canvas's own width.
+- On the page canvas, the Title field in the dialog had Wagtail's big headline style.
+- The Page tab's fields were narrower than the sidebar (space kept for the comment
+  buttons), so the highlight after clicking the page's content looked off-centre.
+
 ## 2.1.0 — 2026-12-17
 
 From a site tested with settings only (no template changes): previews can now come from

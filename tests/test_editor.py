@@ -367,10 +367,11 @@ class BuilderLookTests(TestCase):
     def test_dialog_size(self):
         self.assertIn("width:clamp(720px,60vw,1100px)", self.css())
         self.assertIn("max-height:min(85vh,100%)", self.css())
-        # Fields fill the dialog (Wagtail caps them at its 840px form width), with room on
-        # the right for Wagtail's comment buttons only where there are any.
+        # Fields fill the dialog (Wagtail caps them at its 840px form width); Wagtail's
+        # comment buttons sit in the label row, not beside the field (2.2).
         self.assertIn(".pb-edit .w-field__wrapper,.pb-edit .w-panel,.pb-edit .w-panel__content,.pb-edit .w-form-width{max-width:none !important}", self.css())
-        self.assertIn(".pb-edit-scroll:has(.w-field__comment-button){padding-inline-end:32px}", self.css())
+        self.assertNotIn("padding-inline-end:32px", self.css())
+        self.assertIn(".pb-edit .w-field__comment-button{top:auto !important;bottom:calc(100% + 2px)", self.css())
 
     def test_page_tab_title_is_a_normal_field_and_guide_lines_are_quiet(self):
         css = self.css()
@@ -396,10 +397,11 @@ class BuilderLookTests(TestCase):
 
     def test_page_tab_fold_arrows_and_comment_buttons_fit(self):
         # Wagtail's fold arrow sits in a gutter left of the panel, which the sidebar cuts
-        # off; the comment button sits right of the field (2.0.1 fix).
+        # off; the comment button sits in the label row (2.2; beside the field in 2.0.1).
         css = self.css()
         self.assertIn(".pb-pagetab .w-panel__header{margin-inline-start:0 !important;transform:none !important", css)
-        self.assertIn(".pb-pagetab:has(.w-field__comment-button){padding-inline-end:32px}", css)
+        self.assertIn(".pb-pagetab .w-field__comment-button,.pb-edit .w-field__comment-button{", css)
+        self.assertIn(".pb-pagetab .w-panel__controls,.pb-edit .w-panel__controls{margin-inline-end:0 !important}", css)
 
 
 class NoBuilderNoteTests(TestCase):

@@ -147,6 +147,18 @@ class BackgroundBlock(blocks.ChoiceBlock):
         super().__init__(**kwargs)
 
 
+class DesignChoiceBlock(blocks.ChoiceBlock):
+    """A block's design (2.2: Header, Footer): the same content laid out differently.
+    The builder and the Block library list each design as its own entry
+    (``Meta.prblm_designs`` names this field; built-in blocks only)."""
+
+    def __init__(self, choices=(), default=None, **kwargs):
+        kwargs.setdefault("label", "Design")
+        kwargs.setdefault("help_text", "How it's laid out. Switching keeps the content.")
+        # ChoiceBlock ignores Meta.default (see BackgroundBlock).
+        super().__init__(choices=choices, default=default or choices[0][0], **kwargs)
+
+
 class AnchorBlock(blocks.CharBlock):
     """An optional HTML id, so menus and buttons can link to ``#this-section``."""
 

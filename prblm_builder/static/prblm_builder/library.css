@@ -59,3 +59,21 @@ body.pb .pb-search{width:100%;height:auto;line-height:1.4;color:var(--pb-ink);pa
   border-radius:8px;font:inherit;font-size:13px;background:var(--pb-soft);margin-bottom:14px}
 body.pb .pb-search:focus{outline:none;border-color:var(--pb-accent);background:var(--pb-field)}
 body.pb.pb-searching [data-fold-body][hidden]{display:block !important}
+
+/* Phones and small tablets (< 800px, 2.2): the list above the cards (search and filters
+   wrap; the block list scrolls in its own box), the cards in one column. */
+@media (max-width:799px){
+  body.pb .pb-wrap{grid-template-columns:minmax(0,1fr)}
+  body.pb .pb-palette{position:static;height:auto;border-right:0;border-bottom:1px solid var(--pb-line);padding:14px 14px 12px}
+  body.pb #bl-nav{max-height:34vh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--pb-line);border-radius:8px;padding:4px 8px}
+  .pb-bar{gap:10px;padding:0 12px}
+  .bl-main{padding:16px 12px 80px !important}
+  .bl-head h2{font-size:19px}
+  .bl-card-head{flex-wrap:wrap;gap:6px 12px}
+  .bl-card-side{max-width:none !important;text-align:left !important}
+  .bl-usage ul{text-align:left !important}
+  .bl-filters{gap:10px}
+  .bl-filter{flex-wrap:wrap}
+  .bl-ptype{flex-wrap:wrap}
+  .bl-ptype select{max-width:100%}
+}

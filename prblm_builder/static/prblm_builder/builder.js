@@ -133,12 +133,13 @@
       var host = frame.closest(".pb-sec") || frame.closest(".pb-chrome");
       var d = frame.contentDocument;
       if (!host || !d || !d.body || d.readyState === "loading") return;
+      var around = host.classList.contains("pb-around");
       var s = (host.clientWidth || CANVAS_W) / CANVAS_W;
       frame.style.width = CANVAS_W + "px";
       var cur = parseFloat(frame.style.height) || 0;
       if (cur < CANVAS_H) { frame.style.height = CANVAS_H + "px"; cur = CANVAS_H; }
       var m = measureFrame(frame, chrome);
-      if (chrome) {
+      if (chrome || around) {
         var blank = !m.height || (!(d.body.innerText || "").trim() &&
                                   !d.body.querySelector("img,svg,picture,video,iframe,canvas"));
         host.classList.toggle("pb-chrome-empty", blank);
@@ -169,16 +170,17 @@
   }
   function applyGaps() {
     var hosts = [];
-    var head = root.querySelector('.pb-chrome[data-chrome="header"]');
-    var foot = root.querySelector('.pb-chrome[data-chrome="footer"]');
+    function part(name) { return root.querySelector('.pb-chrome[data-chrome="' + name + '"]'); }
     function usable(h) { return h && !h.hidden && !h.classList.contains("pb-chrome-empty") && h._pbM; }
-    if (usable(head)) hosts.push(head);
+    if (usable(part("header"))) hosts.push(part("header"));
+    if (usable(part("above"))) hosts.push(part("above"));
     Array.prototype.forEach.call(sections(), function (sec) { hosts.push(sec); });
-    if (usable(foot)) hosts.push(foot);
+    if (usable(part("below"))) hosts.push(part("below"));
+    if (usable(part("footer"))) hosts.push(part("footer"));
     var prev = null;
     hosts.forEach(function (h) {
       var m = h._pbM, overlap = 0, p = prev && prev._pbM;
-      if (p && m && p.overlay && h.classList.contains("pb-sec")) {
+      if (p && m && p.overlay && (h.classList.contains("pb-sec") || h.dataset.chrome === "above")) {
         overlap = prev.offsetHeight;
       } else if (p && m) {
         if (m.collapse && p.collapse) overlap = Math.min(p.mb, m.mt) * m.s;
@@ -193,6 +195,7 @@
   function refitAll() {
     canvas.querySelectorAll(".pb-frame").forEach(fit);
     root.querySelectorAll(".pb-chrome-frame").forEach(fitChrome);
+    root.querySelectorAll(".pb-around-frame").forEach(fit);
   }
   // Re-fit until the height settles (fonts, late layout), then stop; capped at ~6s.
   function settle(frame, fn) {
@@ -355,6 +358,7 @@
     });
     queueGaps();
     updateFillHint();
+    paintMbar();
   }
   // Sections still holding demo text: a hint above the page that opens the first one.
   var fillHint = root.querySelector("#pb-fill-hint");
@@ -380,6 +384,37 @@
   }
   function select(sec) {
     sections().forEach(function (s) { s.classList.toggle("pb-selected", s === sec); drawSpace(s); });
+    paintMbar();
+  }
+  // Phones: the selected section's buttons sit in the bottom bar, not over the section.
+  var mbarSec = root.querySelector("[data-pb-mbar-sec]");
+  var MBAR = [["up", "Move up"], ["down", "Move down"], ["edit", "Edit section"], ["dup", "Duplicate"], ["del", "Remove section"]];
+  if (mbarSec) {
+    var mctrls = mbarSec.querySelector(".pb-mbar-ctrls");
+    MBAR.forEach(function (it) {
+      var b = document.createElement("button");
+      b.type = "button"; b.dataset.mact = it[0]; b.setAttribute("aria-label", it[1]); b.title = it[1];
+      b.innerHTML = ICON[it[0]];
+      if (it[0] === "edit") b.className = "pb-edit-btn"; else if (it[0] === "del") b.className = "pb-del";
+      mctrls.appendChild(b);
+    });
+    mctrls.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-mact]"), sec = canvas.querySelector(".pb-sec.pb-selected");
+      if (!b || !sec) return;
+      act(sec, b.dataset.mact);
+      if (b.dataset.mact === "up" || b.dataset.mact === "down") setTimeout(function () { reveal(sectionEl(sec.dataset.id)); }, 50);
+    });
+  }
+  function paintMbar() {
+    if (!mbarSec) return;
+    var sec = canvas.querySelector(".pb-sec.pb-selected");
+    mbarSec.hidden = !sec;
+    if (!sec) return;
+    var i = indexOfId(sec.dataset.id), n = children().length;
+    mbarSec.querySelector("[data-pb-mbar-name]").textContent = labelFor(sec.dataset.type);
+    mbarSec.querySelectorAll("button[data-mact]").forEach(function (b) {
+      b.disabled = (b.dataset.mact === "up" && i <= 0) || (b.dataset.mact === "down" && i >= n - 1);
+    });
   }
   // The selected section's spacing, like browser dev tools: margins (orange) and its outer
   // element's padding (green), as striped bands with their size.
@@ -515,6 +550,7 @@
     if (editing && editing !== String(id)) closeEditor(true);
     commitFields();
     if (!editing) lastFocus = document.activeElement;
+    if (root.classList.contains("pb-sheet-open")) sidebar.close();
     editing = String(id);
     children().forEach(function (c) { if (c.element) c.element.classList.toggle("pb-active", c === child); });
     expand(child);
@@ -610,7 +646,7 @@
   }
   function resetPlace() { placed = null; applyPlace(); }
   function startDrag(e, dir) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || root.classList.contains("pb-phone")) return;
     e.preventDefault();
     var r = editTab.getBoundingClientRect();
     var start = { x: e.clientX, y: e.clientY, l: r.left, t: r.top, w: r.width, h: r.height };
@@ -780,9 +816,10 @@
     refresh();
     return el;
   }
-  function addFromPalette(type, at) {
+  // ``design``: a built-in Header / Footer design (2.2), from the palette entry.
+  function addFromPalette(type, at, design) {
     var ph = pending(at);
-    fetchSection("block=" + encodeURIComponent(type)).then(function (data) {
+    fetchSection("block=" + encodeURIComponent(type) + (design ? "&design=" + encodeURIComponent(design) : "")).then(function (data) {
       var index = Array.prototype.indexOf.call(canvas.querySelectorAll(".pb-sec, .pb-sec-pending"), ph);
       ph.remove();
       var id = change(function () { return insertSection(data, Math.max(0, Math.min(index, children().length))); });
@@ -868,7 +905,12 @@
   canvas.addEventListener("click", function (e) {
     var btn = e.target.closest("button[data-act]");
     if (btn) { act(btn.closest(".pb-sec"), btn.dataset.act); return; }
-    select(e.target.closest(".pb-sec"));
+    var sec = e.target.closest(".pb-sec");
+    // Phones have no double-click: a tap selects a section, a second tap opens it.
+    if (sec && sidebar.phone() && sec.classList.contains("pb-selected") && !e.target.closest(".pb-sec-bar")) {
+      openEditor(sec.dataset.id); return;
+    }
+    select(sec);
   });
   canvas.addEventListener("dblclick", function (e) {
     var sec = e.target.closest(".pb-sec");
@@ -973,6 +1015,8 @@
       root.querySelector("#" + b.getAttribute("aria-controls")).hidden = !on;
     });
   }
+  // Hide / show (wide screens, remembered) or a full-screen sheet (phones): sidebar.js.
+  var sidebar = window.prblmSidebar(root, { showTab: showTab, onPhone: function (on) { setDragging(!on); } });
   tabBtns.forEach(function (b) {
     b.addEventListener("click", function () { showTab(b.dataset.tab); });
   });
@@ -1012,7 +1056,10 @@
   /* ---------- drag & drop ---------- */
   var dragOrder = null;
   function domOrder() { return Array.prototype.map.call(sections(), function (s) { return s.dataset.id; }); }
-  new Sortable(canvas, {
+  var sortables = [];
+  // Dragging is for a mouse: on phones sections move with ↑ / ↓ and blocks are tapped.
+  function setDragging(on) { sortables.forEach(function (x) { x.option("disabled", !on); }); }
+  sortables.push(new Sortable(canvas, {
     group: { name: "pb", put: true }, animation: 150, handle: ".pb-grab", draggable: ".pb-sec",
     forceFallback: true, fallbackOnBody: true,
     onStart: function () { root.querySelector(".pb-page").classList.add("pb-drop"); dragOrder = domOrder(); },
@@ -1029,17 +1076,26 @@
       if (el.classList && el.classList.contains("pb-pitem")) {
         var next = el.nextElementSibling;
         el.parentNode.removeChild(el);
-        addFromPalette(el.dataset.type, next);
+        addFromPalette(el.dataset.type, next, el.dataset.design);
       }
     },
-  });
+  }));
   root.querySelectorAll(".pb-pgroup-items").forEach(function (g) {
-    new Sortable(g, { group: { name: "pb", pull: "clone", put: false }, sort: false,
-      draggable: ".pb-pitem", forceFallback: true, fallbackOnBody: true });
+    sortables.push(new Sortable(g, { group: { name: "pb", pull: "clone", put: false }, sort: false,
+      draggable: ".pb-pitem", forceFallback: true, fallbackOnBody: true }));
   });
+  setDragging(!sidebar.phone());
+  // A click adds the block at the end of the page; on a phone, below the selected section
+  // (the sheet closes, so you see where it went).
   root.querySelector("#pb-palette-list").addEventListener("click", function (e) {
     var item = e.target.closest(".pb-pitem"); if (!item) return;
-    addFromPalette(item.dataset.type, null);
+    var at = null;
+    if (sidebar.phone()) {
+      var sel = canvas.querySelector(".pb-sec.pb-selected");
+      at = sel ? sel.nextElementSibling : null;
+      sidebar.close();
+    }
+    addFromPalette(item.dataset.type, at, item.dataset.design);
   });
 
   /* ---------- palette thumbnails (lazy, scaled desktop renders) ---------- */
@@ -1070,6 +1126,67 @@
     f.addEventListener("load", function () { f._pbGrow = 0; settle(f, fitChrome); watchFrame(f, fitChrome); });
     if (f.dataset.src) f.src = f.dataset.src;
   });
+
+  /* ---------- the page's own content around the sections (2.2) ----------
+     With PRBLM_BUILDER_PREVIEW_FROM_PAGE: what the page's template shows above and below
+     the StreamField (a title, an intro…), rendered from the unsaved form so it follows the
+     Page tab while you type. Read-only: a click opens the Page tab, where those fields are. */
+  var aroundHosts = Array.prototype.slice.call(root.querySelectorAll(".pb-around"));
+  if (CFG.around && aroundHosts.length && form) {
+    aroundHosts.forEach(function (h) {
+      var f = h.querySelector(".pb-around-frame");
+      f.style.height = CANVAS_H + "px";
+      f.addEventListener("load", function () {
+        if (!f.srcdoc) return;
+        f._pbGrow = 0; settle(f, fit); watchFrame(f, fit);
+      });
+    });
+    // The form without the sections (they're on the canvas already, and a section being
+    // edited mustn't re-render the page's own content).
+    var aroundData = function () {
+      var out = new URLSearchParams(), skip = FIELD + "-";
+      new FormData(form).forEach(function (v, k) {
+        if (typeof v !== "string" || k.indexOf(skip) === 0 || k.indexOf("_pb_") === 0) return;
+        out.append(k, v);
+      });
+      out.append(FIELD + "-count", "0");
+      return out.toString();
+    };
+    var aroundSent = null, aroundBusy = false, aroundAgain = false, aroundTimer = null;
+    var renderAround = function () {
+      if (aroundBusy) { aroundAgain = true; return; }
+      aroundBusy = true; aroundAgain = false;
+      var data = aroundSent = aroundData();
+      fetch(CFG.around, { method: "POST", body: data, credentials: "same-origin",
+                          headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" } })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (!res.ok) return;           // a field can't be used yet / can't render: keep the last one
+          aroundHosts.forEach(function (h) {
+            var html = res[h.dataset.chrome] || "", f = h.querySelector(".pb-around-frame");
+            h.hidden = !html;
+            if (!html) { h._pbM = null; queueGaps(); return; }
+            if (f.srcdoc !== html) f.srcdoc = html;
+          });
+          queueGaps();
+        })
+        .catch(function () {})
+        .then(function () { aroundBusy = false; if (aroundAgain) renderAround(); });
+    };
+    setInterval(function () {
+      if (!builderVisible() || aroundData() === aroundSent) return;
+      clearTimeout(aroundTimer);
+      aroundTimer = setTimeout(renderAround, 400);
+    }, 700);
+    renderAround();
+    root.querySelectorAll("[data-pb-around]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        sidebar.open("page");
+        var tab = root.querySelector("#pb-tab-page");
+        if (tab) { tab.classList.remove("pb-flash-tab"); void tab.offsetWidth; tab.classList.add("pb-flash-tab"); }
+      });
+    });
+  }
 
   /* ---------- palette search ---------- */
   var search = root.querySelector("#pb-search");
@@ -1125,23 +1242,9 @@
     try { window.localStorage.setItem(W_KEY, JSON.stringify(widths)); } catch (e) {}
     setTimeout(refitAll, 40);
   });
-  var expandBtn = root.querySelector(".pb-expand");
-  var ICON_EXPAND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
-  var ICON_COLLAPSE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
-  function paintExpand() {
-    var on = root.classList.contains("pb-expanded");
-    expandBtn.innerHTML = (on ? ICON_COLLAPSE : ICON_EXPAND) + "<span>" + (on ? "Show sidebar" : "Wider preview") + "</span>";
-    expandBtn.title = on ? "Show the sidebar again" : "Hide the sidebar for a wider preview";
-  }
-  expandBtn.addEventListener("click", function () {
-    if (editing) closeEditor();
-    root.classList.toggle("pb-expanded");
-    paintExpand();
-    setTimeout(refitAll, 60);
-  });
-  paintExpand();
-  var rt;
-  window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(refitAll, 120); });
+  // Re-fit whenever the canvas area changes size, not only the window: Wagtail's preview /
+  // comments panel opening or closing, its menu, the sidebar hidden or shown.
+  window.prblmOnResize(root.querySelector(".pb-stage"), refitAll);
   // The tab was hidden while the frames loaded (e.g. the page opened on Promote): re-fit.
   if (window.MutationObserver) {
     var tabPanel = root.closest('[role="tabpanel"]');

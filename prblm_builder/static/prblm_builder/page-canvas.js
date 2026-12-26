@@ -163,6 +163,7 @@
     if (!part) return;
     if (openPart) close(true);
     lastFocus = document.activeElement;
+    if (root.classList.contains("pb-sheet-open")) sidebar.close();
     spot = document.createComment("pc-part");
     part.parentNode.insertBefore(spot, part);
     body.appendChild(part);
@@ -235,8 +236,11 @@
     try { var all = JSON.parse(window.localStorage.getItem(W_KEY) || "{}"); all.list = width; window.localStorage.setItem(W_KEY, JSON.stringify(all)); } catch (e) {}
     size();
   });
-  var rt;
-  window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { size(); }, 100); });
+  // Re-fit whenever the canvas area changes size, not only the window (Wagtail's preview /
+  // comments panel, its menu, the sidebar hidden or shown).
+  window.prblmOnResize(host, function () { size(); });
+  // Hide / show the sidebar (remembered), a full-screen sheet on phones: sidebar.js.
+  var sidebar = window.prblmSidebar(root);
   // The tab was hidden while the page loaded (e.g. the editor opened on Promote): re-fit.
   var tabPanel = root.closest('[role="tabpanel"]');
   if (tabPanel && window.MutationObserver) {

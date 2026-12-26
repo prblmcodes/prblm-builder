@@ -87,6 +87,12 @@ def demo_enabled():
     return _get("PRBLM_BUILDER_DEMO", True)
 
 
+def menu_label():
+    """The name of the plugin's section in the admin sidebar (and above the Block library's
+    title). Read when Wagtail builds its menu, once per process: a change needs a restart."""
+    return str(_get("PRBLM_BUILDER_MENU_LABEL", "Prblm Builder") or "Prblm Builder")
+
+
 def index_scan_limit():
     """Max pages per model to scan when finding real demo content (newest first).
     Bounds the cost on very large sites; most sites are well under this."""

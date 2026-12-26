@@ -20,20 +20,22 @@ prblm_builder/                  the installable Django app
   compat.py                     imports that differ between Wagtail versions (7.0 – 8.x)
   models.py, migrations/        SeededSection — sections the plugin filled with demo content
   views.py                      builder_context (the panel), new_section, preview, demo (Block library)
-  wagtail_hooks.py              admin URLs + the "Page builder" sidebar section
+  wagtail_hooks.py              admin URLs + the "Prblm Builder" sidebar section
   settings.py                   reads every PRBLM_BUILDER_* setting (with defaults)
   assets.py                     the installed version (stamped on the plugin's CSS/JS URLs)
   checks.py                     startup warnings (e.g. removed settings)
   mixins.py                     BuilderSettingsMixin (section settings → Wagtail's settings area)
   chrome.py                     header/footer around the canvas (template setting / hooks)
   templates/prblm_builder/      layout_panel.html (the builder), page_canvas.html (the page canvas),
-                                demo.html (library)
+                                demo.html (library); _sidebar_show / _sidebar_close.html (the
+                                sidebar's hide / show buttons), _around.html (page content, 2.2)
   templatetags/prblm_builder_tags.py   {% prblm_static %} — static URL + ?v=<version>; {% prblm_field %}
   static/prblm_builder/         builder.js (drives Wagtail's StreamField), builder.css, library.css
                                 (the Block library page), fold.js,
                                 stream-hook.js (finds the StreamField's JS object), vendor/sortable.min.js,
                                 frames.js (measuring frames, margins, overlap), form-columns.js/.css,
-                                page-canvas.js (the page canvas)
+                                page-canvas.js (the page canvas), sidebar.js (hide / show the
+                                sidebar, phone sheet, re-fit on resize — shared by both editors)
                                 (two-column forms), form-columns-site.css
   tests/test_builder.py         generic tests — also runnable inside a host project
   blocks/                       optional app "prblm_builder.blocks" (built-in blocks)
@@ -62,6 +64,7 @@ tests/                          test project for this repo (not shipped)
   test_previews.py              preview frames: site assets, template, per-site settings, errors
   test_from_page.py             previews from the real page: head, wrapper, header/footer, failures, notes
   test_page_canvas.py           the page canvas: which pages, the editor, rendering the form, matching, the tag
+  test_v22.py                   2.2: the page's content around the sections, sidebar / phone markup
   test_chrome.py                headers, footers, page options
   test_options.py               settings
   test_form_columns.py          two-column block forms

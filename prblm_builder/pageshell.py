@@ -57,6 +57,8 @@ class Shell:
         self.footer = None
         self.body_end = ""          # scripts and SVG sprites from <body>
         self.stylesheets = []       # hrefs of the page's stylesheets (drift note)
+        self.above = ""             # the page's own content before / after its sections
+        self.below = ""             # (title, intro…; 2.2), without the header / footer
 
     @property
     def ok(self):
@@ -291,7 +293,47 @@ def parse(html, header_selector=None, footer_selector=None, page=None):
     shell.header, header_el = _chrome(body, header_selector, "header", slots)
     shell.footer, footer_el = _chrome(body, footer_selector, "footer", slots)
     shell.body_end = _body_end(body, [header_el, footer_el])
+    if slots:
+        shell.above = _content_around(html, header_selector, footer_selector, before=True)
+        shell.below = _content_around(html, header_selector, footer_selector, before=False)
     return shell
+
+
+def _content_around(html, header_selector, footer_selector, before):
+    """The page's own content before (``before``) or after its sections — e.g. a title and
+    an intro the template renders above the StreamField — with the elements around it
+    (so it keeps its column), but without the header, footer, scripts and SVG sprites
+    (``body_end`` brings those). ``""`` when nothing visible is left."""
+    from bs4 import BeautifulSoup
+
+    from .chrome import _blank
+    soup = BeautifulSoup(html, "html.parser")
+    body = soup.find("body")
+    slots = body.select(f"template[{SLOT_ATTR}]") if body is not None else []
+    if not slots:
+        return ""
+    # The header / footer as the previews take them, and the page's own top-level
+    # <header> / <footer> too (a header shown from a template setting is still in the page).
+    chrome = [_chrome(body, header_selector, "header", slots)[1], _chrome(body, footer_selector, "footer", slots)[1],
+              _chrome(body, None, "header", slots)[1], _chrome(body, None, "footer", slots)[1]]
+    for el in body.select("wagtail-userbar, [data-wagtail-userbar]"):
+        el.decompose()
+    edge = slots[0] if before else slots[-1]
+    node = edge
+    while node is not None and node is not body:
+        for sib in list(node.next_siblings if before else node.previous_siblings):
+            sib.extract()
+        node = node.parent
+    edge.extract()
+    for el in chrome:
+        if el is not None and el.parent is not None:
+            el.decompose()
+    for el in body.find_all(["script", "noscript", "template"]):
+        el.decompose()
+    for el in body.find_all("svg", recursive=False):
+        el.decompose()
+    out = body.decode_contents().strip()
+    return out if out and not _blank(out) else ""
 
 
 def _attrs(el):

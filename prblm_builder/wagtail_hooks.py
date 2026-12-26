@@ -13,6 +13,7 @@ urlpatterns = [
     path("demo/", views.demo, name="demo"),
     path("preview/", views.preview, name="preview"),
     path("page-canvas/", views.page_canvas, name="page_canvas"),
+    path("page-around/", views.page_around, name="page_around"),
     path("new-section/", views.new_section, name="new_section"),
     path("page/<int:page_id>/", views.builder, name="builder"),
 ]
@@ -23,14 +24,14 @@ def register_builder_urls():
     return [path("page-builder/", include((urlpatterns, app_name), namespace=app_name))]
 
 
-# The plugin's own "Page builder" section in the admin sidebar. Its sub-items come from
+# The plugin's own "Prblm Builder" section (``PRBLM_BUILDER_MENU_LABEL``) in the admin sidebar. Its sub-items come from
 # the ``register_prblm_builder_menu_item`` hook, so the optional blocks app can add its
 # Theme / Header & footer pages. The section hides itself when it has no items.
 MENU_HOOK = "register_prblm_builder_menu_item"
 
 
 class PageBuilderMenuItem(SubmenuMenuItem):
-    """The "Page builder" admin menu, with the plugin's version at the foot of its flyout
+    """The "Prblm Builder" admin menu, with the plugin's version at the foot of its flyout
     (like Wagtail's "Wagtail v…" under Settings)."""
 
     def render_component(self, request):
@@ -46,8 +47,9 @@ class PageBuilderMenuItem(SubmenuMenuItem):
 
 @hooks.register("register_admin_menu_item")
 def register_page_builder_menu():
+    from . import settings as cfg
     return PageBuilderMenuItem(
-        "Page builder",
+        cfg.menu_label(),
         Menu(register_hook_name=MENU_HOOK),
         name="prblm-builder",
         icon_name="grip",

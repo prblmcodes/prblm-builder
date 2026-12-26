@@ -1,0 +1,53 @@
+{% extends "wagtailadmin/generic/base.html" %}
+{% comment %}
+Adding a Header / Footer (2.2, blocks/wagtail_hooks.DesignCreateView): pick a design first.
+Each card previews the design with its example content (the plugin's preview view, 1280px
+wide, scaled to the card); its link opens Wagtail's form with ?design=….
+{% endcomment %}
+{% block main_content %}
+<style>
+  .pbd-intro{margin:8px 0 22px;max-width:46rem;color:var(--w-color-text-meta)}
+  .pbd-grid{display:grid;gap:22px;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));margin:0 0 40px;padding:0;list-style:none}
+  .pbd-card{display:flex;flex-direction:column;height:100%;border:1px solid var(--w-color-border-furniture);border-radius:10px;overflow:hidden;
+    background:var(--w-color-surface-page);color:inherit;text-decoration:none;transition:border-color .12s,box-shadow .12s}
+  .pbd-card:hover,.pbd-card:focus-visible{border-color:var(--w-color-border-interactive-more-contrast,#2e1f5e);box-shadow:0 4px 18px rgba(0,0,0,.12);outline:none}
+  .pbd-card:focus-visible{outline:3px solid var(--w-color-focus,#f7b500);outline-offset:2px}
+  .pbd-shot{position:relative;height:120px;overflow:hidden;background:#fff;border-bottom:1px solid var(--w-color-border-furniture);pointer-events:none}
+  .pbd-shot iframe{position:absolute;top:0;left:0;width:1280px;height:600px;border:0;transform-origin:top left}
+  .pbd-body{padding:14px 16px 16px}
+  .pbd-name{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:1.05rem;font-weight:700}
+  .pbd-default{padding:1px 8px;border-radius:999px;background:var(--w-color-surface-field-inactive);color:var(--w-color-text-meta);font-size:.75rem;font-weight:600}
+  .pbd-note{margin:0;color:var(--w-color-text-meta);font-size:.9rem;line-height:1.45}
+</style>
+<p class="pbd-intro">Choose a design for the new {{ design_kind_label }}. It starts with example content you can then change; the design can be switched later in the form — its <strong>Design</strong> field (in the block's settings) — keeping the content.</p>
+<ul class="pbd-grid">
+  {% for d in designs %}
+    <li>
+      <a class="pbd-card" href="{{ d.url }}">
+        <div class="pbd-shot"><iframe src="{{ d.preview }}" title="{{ d.label }} preview" tabindex="-1" scrolling="no" loading="lazy"></iframe></div>
+        <div class="pbd-body">
+          <p class="pbd-name">{{ d.label }}{% if d.default %} <span class="pbd-default">Default</span>{% endif %}</p>
+          <p class="pbd-note">{{ d.note }}</p>
+        </div>
+      </a>
+    </li>
+  {% endfor %}
+</ul>
+<script>
+  (function () {
+    // Scale each 1280px preview to its card and show it whole (no scrolling inside).
+    function fit(f) {
+      var shot = f.parentNode, s = shot.clientWidth / 1280, h = 0;
+      try { var b = f.contentDocument && f.contentDocument.body; if (b) h = b.scrollHeight; } catch (e) {}
+      if (h) { f.style.height = h + "px"; shot.style.height = Math.ceil(h * s) + "px"; }
+      f.style.transform = "scale(" + s + ")";
+    }
+    var frames = document.querySelectorAll(".pbd-shot iframe");
+    frames.forEach(function (f) {
+      f.addEventListener("load", function () { fit(f); setTimeout(function () { fit(f); }, 300); });
+      fit(f);
+    });
+    window.addEventListener("resize", function () { frames.forEach(fit); });
+  })();
+</script>
+{% endblock %}

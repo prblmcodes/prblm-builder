@@ -6,13 +6,16 @@ onto it, reorder, duplicate and delete sections, and edit a section's words and 
 right there — the canvas shows the result as you type, at desktop size. Everything saves
 with Wagtail's own **Save draft / Publish**.
 
+- **Works on phones too:** the sidebar becomes a full-screen sheet, sections move with
+  buttons, and the section dialog fills the screen.
 - **Works with the blocks you already have** — it finds them itself; no block list to keep.
 - **Attaches itself** to every page type with a `body` StreamField; no model changes.
   Page types without sections (events, contact pages) can opt in to a canvas too: the
   whole page, click a part to edit it.
 - **Optional extras:** 21 ready-made section blocks (hero, features, pricing, FAQ…), a
-  ready-made **Builder page** type, a **Theme** and reusable **Headers & Footers** — all
-  self-contained, no Node or Tailwind needed.
+  ready-made **Builder page** type, a **Theme** and reusable **Headers & Footers** (3
+  designs each, a live preview while you edit them, or your site's own header / footer
+  templates) — all self-contained, no Node or Tailwind needed.
 
 ## Requirements
 
@@ -27,7 +30,7 @@ About ten minutes, on any Wagtail site.
 **1. Install** it in your project's virtual environment:
 
 ```bash
-pip install "prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@v2.1.0"
+pip install "prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@v2.2.0"
 ```
 
 No GitHub account or key needed: the repository is public.
@@ -38,8 +41,8 @@ python -c "import prblm_builder; print(prblm_builder.__version__)"
 ```
 
 Or download the wheel attached to the [GitHub release](https://github.com/prblmcodes/prblm-builder/releases)
-and `pip install prblm_builder-2.1.0-py3-none-any.whl`. To keep it installed, put the same
-`prblm-builder @ git+…@v2.1.0` line in `requirements.txt`.
+and `pip install prblm_builder-2.2.0-py3-none-any.whl`. To keep it installed, put the same
+`prblm-builder @ git+…@v2.2.0` line in `requirements.txt`.
 
 **2. Add it to `INSTALLED_APPS`** (your settings file, e.g. `<project>/settings/base.py`):
 
@@ -81,7 +84,7 @@ asks you to change your templates. Header, footer or fonts written into `base.ht
 [this part of the guide](https://github.com/prblmcodes/prblm-builder/blob/main/docs/GUIDE.md#sites-whose-header-footer-or-fonts-live-inside-basehtml).
 
 **5. Try it:** restart the server and open any page in the Wagtail editor — the
-**Content** tab is the builder. Then open **Page builder → Block library** in the admin sidebar: it shows
+**Content** tab is the builder. Then open **Prblm Builder → Block library** in the admin sidebar: it shows
 every block with a preview, and lists any block that can't be previewed with the reason.
 
 In production, run `python manage.py collectstatic` as usual.
@@ -113,23 +116,23 @@ Pin a release so every server installs the same version:
 - **From the git tag** — the server needs to reach github.com:
 
   ```text
-  prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@v2.1.0
+  prblm-builder @ git+https://github.com/prblmcodes/prblm-builder.git@v2.2.0
   ```
 
 - **From the release wheel** — every GitHub release has the wheel attached. Keep it in your
   project (e.g. `deploy/wheels/`); no GitHub access needed on the server:
 
   ```text
-  prblm-builder @ file:./deploy/wheels/prblm_builder-2.1.0-py3-none-any.whl
+  prblm-builder @ file:./deploy/wheels/prblm_builder-2.2.0-py3-none-any.whl
   ```
 
-  or `pip install --no-index --find-links deploy/wheels prblm-builder==2.1.0`.
+  or `pip install --no-index --find-links deploy/wheels prblm-builder==2.2.0`.
 
 After each upgrade run `python manage.py migrate` and `collectstatic`.
 
 ## Upgrading
 
-Change the version (e.g. `@v2.0.1` → `@v2.1.0`), reinstall, `migrate`, restart. If pip says the
+Change the version (e.g. `@v2.1.0` → `@v2.2.0`), reinstall, `migrate`, restart. If pip says the
 version is already installed, add `--force-reinstall --no-deps`. Every release within a
 major version is a drop-in upgrade — see [what stays stable](https://github.com/prblmcodes/prblm-builder/blob/main/docs/UPGRADING.md#versions-and-compatibility).
 Coming from 1.x? 2.0 merges the Layout and Content tabs into one editor — no code changes

@@ -32,8 +32,36 @@
 /* layout: sidebar | divider | canvas, one box as tall as the window; each part scrolls */
 .pb-wrap{position:relative;display:grid;grid-template-columns:var(--pb-pal,300px) 9px minmax(0,1fr);
   height:max(620px,calc(100vh - 210px));background:var(--pb-bg);border:1px solid var(--pb-line);border-radius:10px;overflow:hidden;overflow:clip}
-.pb-root.pb-expanded .pb-wrap{grid-template-columns:minmax(0,1fr)}
-.pb-root.pb-expanded .pb-palette,.pb-root.pb-expanded .pb-divider{display:none}
+/* Sidebar hidden (sidebar.js; remembered): it slides out to the left and the canvas takes
+   the whole width; a small round button floating over the canvas's top-left corner brings
+   it back. The sidebar keeps its width while it slides (no text re-wrapping). */
+.pb-show,.pb-mbar{display:none}
+.pb-root .pb-wrap{transition:grid-template-columns .25s ease}
+.pb-root.pb-dragging .pb-wrap{transition:none}
+.pb-root .pb-palette{width:var(--pb-pal,300px);transition:transform .25s ease,visibility 0s}
+.pb-root.pb-collapsed .pb-wrap{grid-template-columns:0px 0px minmax(0,1fr)}
+.pb-root.pb-collapsed .pb-palette{transform:translateX(-100%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+.pb-root.pb-collapsed .pb-divider{visibility:hidden;overflow:hidden}
+.pb-show{position:absolute;top:10px;left:10px;z-index:6;align-items:center;justify-content:center;width:32px;height:32px;padding:0;
+  border:1px solid var(--pb-line);border-radius:50%;background:var(--pb-panel);color:var(--pb-ink);cursor:pointer;
+  box-shadow:0 2px 8px rgba(15,23,42,.18);opacity:0;pointer-events:none;transition:opacity .15s ease}
+.pb-root.pb-collapsed .pb-show{opacity:1;pointer-events:auto;transition-delay:.18s}
+.pb-root .pb-show{display:flex}
+.pb-show:hover{background:var(--pb-soft)}
+.pb-show svg{flex:none;width:16px !important;height:16px !important}
+/* The notes at the top of the canvas keep their text clear of it. */
+.pb-root.pb-collapsed .pb-fill-hint,.pb-root.pb-collapsed .pc-status{padding-left:48px}
+/* The sidebar's top row: its tabs (or title) and the hide button, a smaller tab-style button. */
+.pb-side-head{display:flex;align-items:flex-start;gap:6px}
+.pb-side-head > .pb-tabs,.pb-side-head > .pb-palette-title{flex:1;min-width:0}
+.pb-collapse{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:2px;height:30px;margin:5px 0 0;padding:0 9px 0 5px;
+  border:0;border-radius:8px;background:var(--pb-soft);color:var(--pb-mute);font:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer}
+.pb-side-head > .pb-palette-title + .pb-collapse{margin-top:-6px}
+.pb-collapse:hover{background:var(--pb-hover);color:var(--pb-ink)}
+.pb-collapse:focus-visible,.pb-show:focus-visible{outline:2px solid var(--pb-accent);outline-offset:2px}
+.pb-collapse svg{flex:none;max-width:none}
+.pb-collapse .pb-collapse-phone{display:none}
+@media (prefers-reduced-motion:reduce){.pb-root .pb-wrap,.pb-root .pb-palette,.pb-show{transition:none !important}}
 
 /* draggable divider between the sidebar and the canvas */
 .pb-divider{display:flex;align-items:center;justify-content:center;height:100%;cursor:col-resize;user-select:none;touch-action:none}
@@ -55,12 +83,22 @@
 .pb-sec-loading .pb-frame{opacity:0}
 @keyframes pb-shim{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
-/* "Wider preview": hides the sidebar */
-.pb-expand{position:absolute;bottom:14px;right:18px;z-index:45;display:inline-flex;align-items:center;gap:6px;
-  border:1px solid var(--pb-line);background:var(--pb-panel);color:var(--pb-ink);font:inherit;font-size:12px;
-  font-weight:600;padding:7px 11px;border-radius:8px;cursor:pointer;box-shadow:0 2px 8px rgba(20,20,40,.1)}
-.pb-expand:hover{background:var(--pb-soft)}
-.pb-expand svg{width:15px;height:15px}
+/* The page's own content around the sections (2.2): read-only, a click opens the Page tab. */
+.pb-around{position:relative;overflow:hidden;line-height:0;background:#fff}
+.pb-around[hidden]{display:none}
+.pb-around.pb-chrome-empty{height:0 !important}
+.pb-around-frame{position:absolute;top:0;left:0;display:block;border:0;background:#fff;transform-origin:top left}
+.pb-around-hit{position:absolute;inset:0;z-index:3;display:block;width:100%;height:100%;margin:0;padding:0;border:0;
+  background:transparent;cursor:pointer;line-height:1.4}
+.pb-around-hit:hover,.pb-around-hit:focus-visible{background:rgba(120,124,140,.10);box-shadow:inset 0 0 0 2px #9aa0b0;outline:none}
+.pb-around-tag{position:absolute;top:8px;right:8px;padding:4px 10px;border-radius:8px;background:rgba(31,31,35,.92);color:#fff;
+  font:600 12px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;opacity:0;transition:opacity .12s;pointer-events:none;white-space:nowrap}
+.pb-around-hit:hover .pb-around-tag,.pb-around-hit:focus-visible .pb-around-tag{opacity:1}
+/* "Edit in the Page tab": a ring with the same space (8px) on every side of the fields. */
+.pb-tabpanel{position:relative}
+.pb-tabpanel.pb-flash-tab::after{content:"";position:absolute;inset:-8px;border-radius:10px;pointer-events:none;
+  animation:pb-flash-tab 1.4s ease-out forwards}
+@keyframes pb-flash-tab{0%,30%{box-shadow:0 0 0 3px var(--pb-accent-soft)}100%{box-shadow:0 0 0 3px transparent}}
 
 /* ---------- the section editor: a dialog over the dimmed page ----------
    Wagtail's StreamField form, one section at a time. z-index: above Wagtail's sticky
@@ -150,11 +188,12 @@ html.pb-resizing *{user-select:none !important}
 .pb-pagetab .w-panel__header{margin-inline-start:0 !important;transform:none !important;gap:6px}
 .pb-pagetab .w-panel__anchor{display:none !important}
 .pb-pagetab .w-panel__heading{margin-inline-start:0;font-size:1rem;white-space:normal}
-/* Wagtail's comment button sits 2rem right of a field: on pages with comments, room for it. */
-.pb-pagetab:has(.w-field__comment-button){padding-inline-end:32px}
 /* Wagtail draws the title as a big headline above the editor; in the Page tab it's a
    field like the others. */
-.pb-pagetab .w-panel.title .w-field__input input,.pb-pagetab .w-panel.title .w-field__input textarea{
+/* The title's heading is hidden: no gap above its input (Wagtail's 10px is for a heading). */
+.pb-pagetab .w-panel.title .w-field__input{margin-top:0}
+.pb-pagetab .w-panel.title .w-field__input input,.pb-pagetab .w-panel.title .w-field__input textarea,
+.pc-edit-body .w-panel.title .w-field__input input,.pc-edit-body .w-panel.title .w-field__input textarea{
   font-size:1rem !important;font-weight:400 !important;line-height:1.5 !important;
   margin:0 !important;width:100% !important;box-sizing:border-box !important;
   padding:.5rem .75rem !important;min-height:0 !important;height:auto !important;
@@ -329,8 +368,18 @@ html.pb-resizing *{user-select:none !important}
 /* Wagtail caps fields at its form width (840px); in the dialog they fill its width. */
 .pb-edit .w-field__wrapper,.pb-edit .w-panel,.pb-edit .w-panel__content,.pb-edit .w-form-width{max-width:none !important}
 /* Wagtail's comment button sits 2rem outside a field's right edge (shown on hover / focus):
-   on pages with comments the right margin makes room for it. */
-.pb-edit-scroll:has(.w-field__comment-button){padding-inline-end:32px}
+   in the sidebar and the dialogs it goes at the end of the field's label row instead, so
+   the fields use the whole width (and a phone's dialog doesn't scroll sideways). */
+.pb-pagetab .w-field__comment-button,.pb-edit .w-field__comment-button{top:auto !important;bottom:calc(100% + 2px);
+  inset-inline-end:0 !important;right:0;width:26px;height:26px}
+.pb-pagetab .w-field__wrapper:has(.w-field--commentable) > .w-field__label,
+.pb-edit .w-field__wrapper:has(.w-field--commentable) > .w-field__label{padding-inline-end:30px}
+/* Wagtail pulls list / block controls 2rem to the right, into that comment column. */
+.pb-pagetab .w-panel__controls,.pb-edit .w-panel__controls{margin-inline-end:0 !important}
+/* The title has no label row (its heading is hidden): the button sits inside the input. */
+.pb-pagetab .w-panel.title .w-field__comment-button,.pb-edit .w-panel.title .w-field__comment-button{bottom:auto;top:calc(50% - 13px) !important;
+  transform:none;inset-inline-end:6px !important;right:6px}
+.pb-pagetab .w-panel.title .w-field--commentable input,.pb-edit .w-panel.title .w-field--commentable input{padding-inline-end:38px}
 
 /* ---- the page canvas (PRBLM_BUILDER_PAGE_CANVAS, page-canvas.js): the whole page in one
    frame, scrolling inside it; the tab's panels in the sidebar; a part opens in the dialog. */
@@ -353,3 +402,66 @@ html.pb-resizing *{user-select:none !important}
 .pc-edit-body > .pc-part > .w-panel > .w-panel__header{display:none}
 /* Wide widgets (Wagtail's date fields have a fixed width) stay inside the sidebar. */
 .pb-pagetab .w-field,.pb-pagetab .w-field__input{max-width:100%}
+
+/* ---------- phones and small tablets (< 800px, 2.2) ----------
+   The canvas takes the whole width (the page at desktop size, scaled; pinch to zoom). The
+   sidebar opens as a full-screen sheet from the strip or the bottom bar; the section dialog
+   is full screen; sections move with ↑ / ↓ (no dragging). */
+@media (max-width:799px){
+  .pb-root .pb-wrap,.pb-root.pb-collapsed .pb-wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+    height:max(440px,calc(100vh - 190px));height:max(440px,calc(100dvh - 190px));transition:none}
+  .pb-root .pb-show{opacity:1;pointer-events:auto;top:8px;left:8px}
+  .pb-root .pb-fill-hint,.pb-root .pc-status{padding-left:46px}
+  .pb-root .pb-divider,.pb-root .pb-palette{display:none}
+  .pb-root .pb-palette,.pb-root.pb-collapsed .pb-palette{width:auto;transform:none;visibility:visible;transition:none}
+  .pb-root .pb-mbar{display:flex;grid-column:1 / -1;gap:8px;padding:8px 10px;background:var(--pb-panel);border-top:1px solid var(--pb-line)}
+  .pb-root .pb-mbar .pb-btn{flex:1;min-height:42px;font-size:14px}
+  .pb-root .pb-stage{padding:10px 10px 24px}
+  .pb-root .pc-stage{padding:10px}
+  /* The sidebar as a sheet over everything (below the section dialog, 300). */
+  .pb-root.pb-sheet-open .pb-palette{display:block;position:fixed;inset:0;z-index:290;height:auto;border:0;
+    padding:0 14px 40px;overscroll-behavior:contain}
+  .pb-root.pb-sheet-open .pb-side-head{position:sticky;top:0;z-index:2;margin:0 -14px 12px;padding:12px 14px 10px;
+    background:var(--pb-panel);border-bottom:1px solid var(--pb-line)}
+  .pb-root.pb-sheet-open .pb-side-head > .pb-tabs{margin:0}
+  .pb-root.pb-sheet-open .pb-side-head > .pb-palette-title{margin:0;align-self:center;font-size:13px}
+  .pb-root .pb-collapse{width:40px;height:40px;margin:0;padding:0}
+  .pb-root .pb-collapse .pb-collapse-label{display:none}
+  .pb-root .pb-side-head > .pb-palette-title + .pb-collapse{margin-top:0}
+  .pb-root .pb-collapse .pb-collapse-wide{display:none}
+  .pb-root .pb-collapse .pb-collapse-phone{display:block}
+  html.pb-sheet-lock{overflow:hidden}
+  /* The selected section's buttons are in the bottom bar (they'd cover a short section). */
+  .pb-root .pb-sec-bar{display:none !important}
+  .pb-root .pb-mbar{flex-wrap:wrap}
+  .pb-root .pb-mbar-sec{display:flex;align-items:center;gap:8px;width:100%;padding:0 0 8px;border-bottom:1px solid var(--pb-line)}
+  .pb-root .pb-mbar-sec[hidden]{display:none}
+  .pb-root .pb-mbar-name{flex:1;min-width:0;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pb-root .pb-mbar-ctrls{display:flex;gap:6px}
+  .pb-root .pb-mbar-ctrls button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;
+    border:1px solid var(--pb-line);border-radius:8px;background:var(--pb-panel);color:var(--pb-ink);cursor:pointer}
+  .pb-root .pb-mbar-ctrls button svg{width:19px;height:19px;flex:none}
+  .pb-root .pb-mbar-ctrls button:disabled{opacity:.35}
+  .pb-root .pb-mbar-ctrls .pb-edit-btn{background:var(--pb-accent);border-color:var(--pb-accent);color:var(--pb-accent-ink)}
+  .pb-root .pb-mbar-ctrls .pb-del{color:#b4232c}
+  .pb-root .pb-sec:hover::after{box-shadow:inset 0 0 0 0 transparent}
+  .pb-root .pb-sec.pb-selected::after{box-shadow:inset 0 0 0 3px var(--pb-accent)}
+  .pb-root .pb-toast{bottom:96px;max-width:92vw;font-size:13px;padding:8px 14px}
+  .pb-root .pb-tabs [data-tab]{padding:10px 8px;font-size:14px}
+  .pb-root .pb-pitem{cursor:pointer}
+  /* The section dialog, full screen (not moved or resized). */
+  .pb-root .pb-modal{padding:0}
+  .pb-root .pb-edit,.pb-root .pb-edit.pb-placed{position:relative;left:auto !important;top:auto !important;width:100% !important;height:100% !important;
+    max-width:none;max-height:none;border-radius:0}
+  .pb-root .pb-edit-head{cursor:auto;padding:12px 14px}
+  .pb-root .pb-edit-scroll{padding:14px 14px 20px}
+  .pb-root .pb-edit-foot{padding:10px 14px}
+  .pb-root .pb-edit-foot .pb-btn{flex:1;min-height:44px;font-size:15px}
+  .pb-root .pb-edit-tabs{margin:10px 14px 0}
+  .pb-root .pb-grip{display:none}
+  .pb-root .pb-fill-hint{flex-wrap:wrap}
+  .pb-root .pb-around-tag{opacity:1;top:6px;right:6px;font-size:11px}
+}
+/* The page canvas couldn't render: Wagtail's normal form, whatever the sidebar's state. */
+.pc-root.pc-failed .pb-show,.pc-root.pc-failed .pb-mbar,.pc-root.pc-failed .pb-collapse{display:none !important}
+.pc-root.pc-failed .pb-palette{display:block !important;position:static !important;width:auto;transform:none;visibility:visible}

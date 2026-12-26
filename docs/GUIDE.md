@@ -19,6 +19,37 @@ minutes; then come back for what you need.
 Every setting: [SETTINGS.md](SETTINGS.md). Problems: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 Copy-paste code for each feature: [EXAMPLES.md](EXAMPLES.md).
 
+### New in 2.2
+
+What changed, and why — each links to its full description below.
+
+- **More room for the canvas.** The sidebar's **‹ Hide** button slides it away and a
+  round **›** button brings it back ([On the canvas](#on-the-canvas)); the canvas
+  re-fits whenever its space changes (Wagtail's preview or comments panel, the menu).
+  *Why:* checking a layout at full width shouldn't mean resizing the window.
+- **Works on phones** ([On a phone](#on-a-phone)): the sidebar becomes a full-screen
+  sheet opened from a bottom bar, sections move with buttons. The Block library shows
+  phone previews by default there, and Desktop / Tablet at their real width, scaled
+  ([The Block library](#3-the-block-library)). *Why:* editors fix typos from their phone.
+- **The page's own content on the canvas** — title, intro or other fields your template
+  shows around the sections, read-only, with
+  [previews from the real page](#previews-from-the-real-page). *Why:* the canvas should
+  look like the page, not only its sections.
+- **Header / Footer designs** — 3 of each, picked from a gallery when adding one and
+  switchable later without losing content ([Headers & footers](#headers--footers)).
+- **A live preview on the Header / Footer form** — updates as you type, Desktop /
+  Tablet / Phone, click a text to jump to its field
+  ([Editing a header or footer](#editing-a-header-or-footer)). *Why not on the page
+  canvas?* A header is shared by many pages and saved apart from them: editing it inside
+  one page would change every page without it being obvious.
+- **Your site's own header / footer templates as Headers / Footers**, several by name
+  ([Your site's own header and footer](#your-sites-own-header-and-footer)). *Why:* a site
+  that already has its header in a template shouldn't have to rebuild it from blocks.
+- **"Prblm Builder"** is the admin menu's name (`PRBLM_BUILDER_MENU_LABEL` changes it),
+  and Wagtail's comment buttons sit in the label row, so fields use the full width.
+
+Upgrading from 2.1: run `migrate` — see [UPGRADING.md](UPGRADING.md).
+
 ## 1. Using the builder
 
 Open any page in the editor: the **Content** tab is the builder. The left sidebar lists the
@@ -97,7 +128,7 @@ settings — see [Section settings](#5-section-settings).
   footer on the canvas really come from, so nobody edits the wrong thing: **built into
   this page type** (its own code decides — change it in the page's content), **your site's
   shared header/footer** (the file name is shown for developers), a header/footer from
-  **Page builder → Headers / Footers** (with a link), or **none**.
+  **Prblm Builder → Headers / Footers** (with a link), or **none**.
 
 ### On the canvas
 
@@ -111,11 +142,40 @@ settings — see [Section settings](#5-section-settings).
   [Overlapping headers and sections](#overlapping-headers-and-sections).
 - **Previews don't navigate:** links do nothing when clicked; script buttons (menus,
   accordions) still work.
-- **Wider preview** (bottom right) hides the sidebar; drag the divider to resize it.
+- **Hide the sidebar** with the small **‹ Hide** button next to its tabs for a wider
+  canvas; the round **›** button at the canvas's top left brings it back. Your browser
+  remembers it (for every page type, the page canvas too). Drag the divider to resize the
+  sidebar.
+- **Comments:** Wagtail's comment **+** for a field in the sidebar or the section dialog
+  is at the end of its label (inside the title field).
 - **Wagtail's preview panel** works alongside — it shows the page as Wagtail renders it.
+  The canvas re-fits when it (or the comments panel, or Wagtail's menu) opens or closes.
+- **The page's own content** — a title, an intro or other fields the page's template
+  shows above or below the sections — is on the canvas too with
+  [previews from the real page](#previews-from-the-real-page), as it looks on the site and
+  updated while you type in the Page tab. It's read-only there: click it to open the
+  **Page** tab, where those fields are edited.
 - **Light or dark:** the builder and the Block library follow your Wagtail theme (Account →
   Preferences: light, dark, or the browser's setting). The section previews always look like
   your site.
+
+### On a phone
+
+Below 800px wide (phones, small tablets) the editor changes its layout; nothing to set:
+
+- The **canvas** takes the whole width and shows the page at desktop size, scaled down.
+  Pinch to zoom in.
+- The **sidebar** opens as a full-screen sheet: **Add section** and **Page** in the bar
+  at the bottom open it on that tab (on the page canvas: **All page fields**), and so does
+  the round **›** button at the canvas's top left. ✕ closes it.
+- **Add a section:** select the section it should follow, then tap **Add section** and a
+  block — it's added below the selected one (at the end if none is selected).
+- **Tap a section** to select it: its buttons (move up, move down, edit, duplicate,
+  remove) appear in the bottom bar. Tap it again to edit it. The section dialog is full
+  screen; **Done** closes it.
+- On the page canvas, tap a part of the page to edit it.
+- Sections move with the ↑ / ↓ buttons — dragging is for a mouse.
+- **Save draft / Publish** stay in Wagtail's own bar.
 
 ### Two-column forms
 
@@ -277,7 +337,7 @@ aren't sections.
 
 ## 3. The Block library
 
-**Page builder → Block library** (also linked from the editor header) shows every block
+**Prblm Builder → Block library** (also linked from the editor header) shows every block
 with a live preview, grouped into *Built-in blocks* and *Your site's blocks*. Address:
 `/admin/page-builder/demo/` (with your own admin prefix).
 
@@ -301,6 +361,9 @@ with a live preview, grouped into *Built-in blocks* and *Your site's blocks*. Ad
   example** for the built-in blocks; or **Placeholder — publish a page that uses this block
   to show real content here.**
 - **Search, kind pills, folding and order** work like the builder's sidebar.
+- **On a phone** the cards show the **Mobile** preview by default; **Tablet** and
+  **Desktop** render at their real width (834 / desktop px) and are scaled down to fit,
+  so you see the real layout, not a squeezed one.
 - **Several Wagtail Sites:** the **Preview as** tabs at the top show the previews in that
   site's styles and count only that site's pages ("All sites" counts everywhere; a dropdown
   above 5 sites). Hidden with one Site.
@@ -478,6 +541,9 @@ Good to know:
 - Per site: `"from_page": True` (and `"header_selector"` / `"footer_selector"`) in a
   [`PRBLM_BUILDER_PREVIEW_SITES`](#several-sites) profile.
 - The rendered page is kept for a few minutes and re-rendered when the page changes.
+- What the page's template shows **above and below** the sections (a title, an intro…)
+  is on the canvas too, read-only, and follows the Page tab while you type — see
+  [On the canvas](#on-the-canvas).
 
 ### Scripts and stylesheets
 
@@ -844,7 +910,7 @@ footer or contain your own blocks. Details:
 
 ### Theme
 
-**Page builder → Theme** sets, per site: brand colour (and text on it), text colours,
+**Prblm Builder → Theme** sets, per site: brand colour (and text on it), text colours,
 the three background colours, fonts and corner roundness / content width. It restyles
 every built-in block at once. Font fields are left empty by default, which means "use
 my site's font"; enter a CSS font list (e.g. `Inter, sans-serif`) to override — the font
@@ -857,17 +923,71 @@ in their own CSS, or override any block template by placing a file with the same
 
 ### Headers & footers
 
-**Page builder → Headers** and **Page builder → Footers** are lists: create as many as
-you like (e.g. "Main header", "Campaign header"), click one to edit it. A new one starts
-pre-filled with example content. Tick **Use as site default** on the one most pages
-should use — only one header and one footer can be the default.
+**Prblm Builder → Headers** and **Prblm Builder → Footers** are lists: create as many as
+you like (e.g. "Main header", "Campaign header"), click one to edit it. **Adding** one first
+shows its **designs** — pick one from the previews and the form opens with that design's
+example content:
 
-Which one shows where:
+| | Designs |
+|---|---|
+| **Header** | **Classic** (logo left, menu and button right — the default), **Centred** (logo in the middle, the menu in a row below it, the button on the right; Classic on phones), **Minimal** (logo and button, the menu behind a menu button on every screen) |
+| **Footer** | **Columns** (description, link columns, social links — the default), **Simple** (one compact row: logo, links, social icons), **Centred** (logo, description, links and social icons stacked in the middle) |
+
+Every design uses the same content, so switching keeps what you typed: change it later
+with the block's **Design** field (in its settings). The builder's list and the Block
+library show each design as its own entry ("Header — Centred"…); Headers and Footers
+saved before 2.2 are Classic / Columns.
+
+Tick **Use as site default** on the one most pages should use — only one header and one
+footer can be the default.
+
+#### Editing a header or footer
+
+The form has a **live preview** at the top: the header or footer as your site shows it,
+with your Theme.
+
+- It **updates while you type** (and when you change the design or add, move or remove
+  a menu link or column) — nothing is saved until you click **Save**.
+- **Desktop / Tablet / Phone** show it at 1280, 834 or 390px wide, scaled to fit — on
+  Phone the header collapses to its menu button, which you can open and close.
+- It **stays in view** below Wagtail's top bar while you scroll to the fields further
+  down (never taller than 42% of the window; a tall one scrolls inside).
+- **Click a text** in it — a menu link, the button, the site name — to jump to its field
+  (closed blocks around it open). Links in the preview don't navigate.
+
+How: the form's unsaved fields are sent to the plugin, which renders them exactly as the
+live site does and shows the result in a frame — the same technique as the builder's
+section previews.
+
+#### Your site's own header and footer
+
+A site that already has its header / footer in a template can use it as a Header /
+Footer instead of rebuilding it. Register the templates (one, or several by name):
+
+```python
+PRBLM_BUILDER_HEADER_TEMPLATE = {"Main": "components/header.html",
+                                 "Campaign": "components/header_campaign.html"}
+PRBLM_BUILDER_FOOTER_TEMPLATE = "components/footer.html"      # one is fine too
+```
+
+The Add gallery then also has **Your site's header: Main**, **…: Campaign** cards. Such a
+Header has a name, **Use as site default** and the template to show — no content fields:
+its content is in the template file, changed in code. Like any Header it can be the site
+default or chosen by name on Builder pages and in `{% prblm_header "Campaign header" %}`.
+The canvas of your own page types shows the template the site-default Header shows
+(else the first one); the live page shows whatever its template includes — use
+`{% prblm_header %}` there to follow the site default.
+
+Only templates listed in these settings are ever shown — a stored choice or a preview
+link naming any other file is ignored — so nobody can make the admin render an arbitrary
+template.
+
+#### Which one shows where
 
 | Where | Header / footer shown |
 |---|---|
-| **Builder page** | Its own choice, in the builder's sidebar → **Page** tab (one dropdown each): **Site default**, any header/footer by name, **My site's own** (your `PRBLM_BUILDER_HEADER_TEMPLATE` / `_FOOTER_TEMPLATE`, shown only when set), or **None**. The canvas shows your choice right away. |
-| **The canvas of your other page types** | Your `PRBLM_BUILDER_HEADER/FOOTER_TEMPLATE` if set, otherwise the site default, otherwise nothing. |
+| **Builder page** | Its own choice, in the builder's sidebar → **Page** tab (one dropdown each): **Site default**, any header/footer by name, **My site's own** (your `PRBLM_BUILDER_HEADER_TEMPLATE` / `_FOOTER_TEMPLATE`, shown only when set — one entry per template when there are several), or **None**. The canvas shows your choice right away. |
+| **The canvas of your other page types** | Your `PRBLM_BUILDER_HEADER/FOOTER_TEMPLATE` if set (with several: the one the site-default Header shows, else the first), otherwise the site default, otherwise nothing. |
 | **Your own templates** (optional) | Wherever you add the tags below. |
 
 ```django
@@ -932,7 +1052,7 @@ Then:
    `base.html` so they're styled on the live site — see
    [Built-in blocks → Enable](#enable), way 2.
 3. Restart the server, open a page in the editor: the builder is its first tab (**Content**).
-4. Open **Page builder → Block library** to check every block previews correctly. Blocks
+4. Open **Prblm Builder → Block library** to check every block previews correctly. Blocks
    that can't be previewed are listed at the bottom with the reason.
 
 Good to know:
@@ -989,9 +1109,10 @@ Good to know:
 
 - The builder, in the first tab (normally **Content**) of the editor of every enabled page
   type, and a **Block library** button in its header.
-- A **Page builder** section in the admin sidebar (Block library; with the built-in
-  blocks app also Theme, Headers, Footers). The plugin's version (e.g. "prblm-builder v2.1.0")
-  is at the foot of its menu — mention it when reporting a problem.
+- A **Prblm Builder** section in the admin sidebar (Block library; with the built-in
+  blocks app also Theme, Headers, Footers). The plugin's version (e.g. "prblm-builder v2.2.0")
+  is at the foot of its menu — mention it when reporting a problem. Its name comes from
+  `PRBLM_BUILDER_MENU_LABEL` (e.g. `PRBLM_BUILDER_MENU_LABEL = "Page builder"`).
 - With the built-in blocks app: a **Snippets** menu (Headers and Footers are snippets), a
   **Builder page** type in *Add page*, and the **Theme** settings.
 - On page types listed in `PRBLM_BUILDER_PAGE_CANVAS` without a StreamField: the

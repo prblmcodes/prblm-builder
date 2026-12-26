@@ -1,0 +1,22 @@
+/* The live preview on a Header / Footer form (panels.ChromePreviewPanel, 2.2).
+   Uses Wagtail's colour variables, so it follows the admin theme; the preview itself
+   keeps the site's look. Stays in view while the fields below are edited. */
+.w-panel:has(> .w-panel__content > .pbc), section:has(> div > .pbc){position:sticky;
+  top:var(--pbc-top,0px);z-index:20;background:var(--w-color-surface-page,#fff);padding-bottom:8px}
+.pbc{margin:0 0 4px}
+.pbc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 8px;font-size:13px;
+  color:var(--w-color-text-label,#555)}
+.pbc-devices{display:inline-flex;padding:2px;border-radius:8px;
+  border:1px solid var(--w-color-border-field-default,#ccc);background:var(--w-color-surface-field-inactive,#f2f2f2)}
+.pbc-dev{border:0;background:transparent;color:inherit;font:inherit;font-size:12px;padding:5px 10px;
+  border-radius:6px;cursor:pointer}
+.pbc-dev[aria-pressed=true]{background:var(--w-color-surface-button-default,#007d7e);
+  color:var(--w-color-text-button,#fff)}
+.pbc-dev:focus-visible{outline:2px solid var(--w-color-focus,#4d8cff);outline-offset:1px}
+.pbc-status{margin-left:auto;font-size:12px}
+.pbc-stage{position:relative;overflow:auto;max-height:42vh;border:1px solid var(--w-color-border-field-default,#ccc);
+  border-radius:8px;background:repeating-conic-gradient(var(--w-color-surface-field-inactive,#f4f4f4) 0 25%,
+  transparent 0 50%) 0 0/16px 16px}
+.pbc-stage.pbc-narrow{display:flex;justify-content:center}
+.pbc-frame{display:block;border:0;background:#fff;transform-origin:0 0}
+@media (max-width:600px){.pbc-hint{display:none}}

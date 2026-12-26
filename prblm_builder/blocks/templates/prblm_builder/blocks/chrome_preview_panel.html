@@ -1,0 +1,19 @@
+{% load static %}
+{% comment %}
+  The live preview of a Header / Footer form (blocks/panels.ChromePreviewPanel, 2.2).
+  chrome-preview.js posts the form to data-url while it changes and shows the result.
+{% endcomment %}
+<div class="pbc" data-pbc data-url="{{ preview_url }}" data-kind="{{ kind }}">
+  <div class="pbc-bar">
+    <div class="pbc-devices" role="group" aria-label="Preview width">
+      <button type="button" class="pbc-dev" data-width="1280" aria-pressed="true">Desktop</button>
+      <button type="button" class="pbc-dev" data-width="834" aria-pressed="false">Tablet</button>
+      <button type="button" class="pbc-dev" data-width="390" aria-pressed="false">Phone</button>
+    </div>
+    <span class="pbc-hint">Updates as you type. Click a text in the preview to go to its field.</span>
+    <span class="pbc-status" aria-live="polite"></span>
+  </div>
+  <div class="pbc-stage"><iframe class="pbc-frame" title="Preview of this {{ kind }}" tabindex="-1"></iframe></div>
+</div>
+<link rel="stylesheet" href="{% static 'prblm_builder/blocks/chrome-preview.css' %}">
+<script src="{% static 'prblm_builder/blocks/chrome-preview.js' %}" defer></script>

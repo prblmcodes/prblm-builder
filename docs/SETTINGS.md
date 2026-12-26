@@ -23,8 +23,8 @@ StreamField and renders previews unstyled. After changing a setting, restart the
 | `PRBLM_BUILDER_PREVIEW_CSS` | `[]` | CSS files loaded into every preview. Static paths (`"css/main.css"`) or full URLs, in load order. Also dicts for options (`media`, `integrity`, inline CSS, `{"template": "fonts.css.html"}` for CSS kept in a template) — see [Scripts and stylesheets](GUIDE.md#scripts-and-stylesheets). |
 | `PRBLM_BUILDER_PREVIEW_JS` | `[]` | JS files loaded into every preview (e.g. sliders, accordions), in load order. Also dicts for `defer`, `type="module"`, `integrity`, inline scripts, import maps. |
 | `PRBLM_BUILDER_PREVIEW_BODY_CLASS` | `""` | Classes for the preview `<body>`. Copy them from the `<body class="…">` in your `base.html` if your CSS relies on them (fonts, colours). Leave empty if your `<body>` has no classes. |
-| `PRBLM_BUILDER_HEADER_TEMPLATE` | `""` | Template of your site header, shown above the canvas. Gets `page` / `self` (the page being edited; not set on a brand-new unsaved page). Wins over `PREVIEW_FROM_PAGE`'s header when both are set. |
-| `PRBLM_BUILDER_FOOTER_TEMPLATE` | `""` | Same, for the footer, shown below the canvas. |
+| `PRBLM_BUILDER_HEADER_TEMPLATE` | `""` | Template of your site header, shown above the canvas. Gets `page` / `self` (the page being edited; not set on a brand-new unsaved page). Wins over `PREVIEW_FROM_PAGE`'s header when both are set. **Several** (2.2): a dict of names → templates, e.g. `{"Main": "components/header.html", "Campaign": "components/header_campaign.html"}` — each can be chosen on Builder pages and made into a Header (built-in blocks app); the canvas of your own page types uses the one the site-default Header shows, else the first. Also accepted per site in `PRBLM_BUILDER_PREVIEW_SITES` (`header_template`). |
+| `PRBLM_BUILDER_FOOTER_TEMPLATE` | `""` | Same, for the footer, shown below the canvas (one template or several by name). |
 | `PRBLM_BUILDER_CANVAS_WIDTH` | `1280` | Desktop width (px) sections render at before being scaled to fit the editor. Set it to your design width (e.g. `1440`). |
 | `PRBLM_BUILDER_CANVAS_HEIGHT` | `900` | Screen height (px) previews pretend to have, so sections sized in `vh` (`min-h-[70vh]`, `h-screen`) look as on a real screen. Minimum 300. |
 | `PRBLM_BUILDER_PREVIEW_TEMPLATE` | `""` | A template of yours that previews render each section inside — it extends your `base.html`, so the canvas gets your real `<head>`, `<body>` attributes and inline scripts. See [Your own preview template](GUIDE.md#your-own-preview-template). |
@@ -51,6 +51,7 @@ StreamField and renders previews unstyled. After changing a setting, restart the
 | `PRBLM_BUILDER_LIBRARY_SCOPE` | `"builder"` | What the Block library lists: `"builder"` = the same blocks as the builder's palette; `"all"` = top-level blocks of every StreamField on **any page type**, also ones without the builder (not snippets, settings or menu apps — their blocks aren't page sections). |
 | `PRBLM_BUILDER_BLOCK_ORDER` | `"usage"` | Order of blocks and groups in the builder's sidebar and Block library: `"usage"` = most used on published pages first; `"alpha"` = A–Z. |
 | `PRBLM_BUILDER_DEMO` | `True` | `False` turns the Block library off (its menu item, header link and page). |
+| `PRBLM_BUILDER_MENU_LABEL` | `"Prblm Builder"` | The name of the plugin's section in the admin sidebar (Block library, Theme, Headers / Footers), also shown above the Block library's title. E.g. `"Page builder"`, its name before 2.2. Needs a restart (Wagtail builds its menu once). 2.2+. |
 
 A block can also hide itself — see [Hiding a block](GUIDE.md#hiding-a-block).
 
@@ -73,7 +74,7 @@ What `PRBLM_BUILDER_ADMIN_TWEAKS` changes (in the page editor only — not the B
 | | `True` (default) | `False` |
 |---|---|---|
 | Builder width | Stretches to the full editor width (while the preview / comments side panel is closed) | Wagtail's normal form width (~840px) |
-| "Block library" button | Shown in the editor's top-right header, next to the preview / comments icons | Not shown (still reachable from **Page builder → Block library**) |
+| "Block library" button | Shown in the editor's top-right header, next to the preview / comments icons | Not shown (still reachable from **Prblm Builder → Block library**) |
 
 ## Built-in blocks
 

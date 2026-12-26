@@ -1,4 +1,7 @@
 """Built-in blocks app models: the Theme, reusable Headers / Footers, the Builder page."""
+import logging
+
+from django import forms
 from django.core.validators import RegexValidator
 from django.db import models
 from wagtail.admin.forms import WagtailAdminModelForm
@@ -9,8 +12,10 @@ from wagtail.models import Page
 
 from . import builder_blocks, theme
 from .fields import BuilderBodyField, body_blocks
+from .panels import ChromePreviewPanel
 from .sections.site import FooterBlock, HeaderBlock
 
+logger = logging.getLogger("prblm_builder")
 D = theme.DEFAULTS
 HEX = RegexValidator(r"^#[0-9a-fA-F]{6}$", "Use a 6-digit hex colour, like #2563eb.")
 
@@ -68,10 +73,20 @@ class ThemeSettings(BaseSiteSetting):
         verbose_name_plural = "Theme"
 
 
-def _stored(name, block):
+def _stored(name, block, design=None):
     # Stored (JSON-ready) form — works both for new model instances and as the initial
-    # value of Wagtail's add form (which can't read (name, value) tuples).
-    return [{"type": name, "value": block.get_prep_value(block.get_default())}]
+    # value of Wagtail's add form (which can't read (name, value) tuples). ``design``: one
+    # of the block's designs (2.2, picked in the gallery when adding).
+    value = block.get_default()
+    if design:
+        from prblm_builder.registry import with_design
+        value = with_design(block, value, design)
+    return [{"type": name, "value": block.get_prep_value(value)}]
+
+
+def chrome_content(kind, design=None):
+    """A new Header / Footer's content: the block's example content in ``design``."""
+    return _stored(kind, HeaderBlock() if kind == "header" else FooterBlock(), design)
 
 
 def header_default():
@@ -94,6 +109,25 @@ class _ChromeItemForm(WagtailAdminModelForm):
             self.fields["content"].show_hidden_initial = False
             if not self.is_bound and "content" not in self.initial:
                 self.initial["content"] = self.instance.content
+        # 2.2: a Header / Footer is either built from a design (its content) or shows one
+        # of the site's own registered templates (``site_template``) — one field or the other.
+        if "site_template" in self.fields:
+            site = (bool(self.data.get(self.add_prefix("site_template"))) if self.is_bound
+                    else bool(self.instance.site_template))
+            if site:
+                from prblm_builder.chrome import all_templates
+                kind = self._meta.model.chrome_kind
+                choices = [(p, f"{n} ({p})" if n else p) for n, p in all_templates(kind)]
+                current = self.instance.site_template
+                if current and current not in {p for p, _l in choices}:
+                    choices.append((current, f"{current} (no longer in the settings)"))
+                self.fields["site_template"] = forms.ChoiceField(
+                    choices=choices, label="Your site's template",
+                    help_text=f"Shows your site's own {kind} template. Its content is changed in "
+                              f"that file (in code), not here.")
+                self.fields.pop("content", None)
+            else:
+                self.fields.pop("site_template", None)
 
 
 class _SiteChromeItem(models.Model):
@@ -103,6 +137,11 @@ class _SiteChromeItem(models.Model):
     is_default = models.BooleanField(
         default=False, verbose_name="Use as site default",
         help_text="Shown on pages that don't choose another one (only one can be the default).")
+    site_template = models.CharField(
+        max_length=255, blank=True, default="", verbose_name="Your site's template",
+        help_text="Set when this shows one of your site's own templates "
+                  "(PRBLM_BUILDER_HEADER_TEMPLATE / _FOOTER_TEMPLATE) instead of a design.")
+    chrome_kind = ""
 
     base_form_class = _ChromeItemForm
 
@@ -119,7 +158,16 @@ class _SiteChromeItem(models.Model):
             type(self).objects.exclude(pk=self.pk).filter(is_default=True).update(is_default=False)
 
     def render(self, request=None, page=None):
-        """This header/footer's HTML (``""`` if its content is empty)."""
+        """This header/footer's HTML (``""`` if its content is empty): its site template
+        when it has one, else its content."""
+        if self.site_template:
+            from prblm_builder.chrome import render_template
+            try:
+                return render_template(self.site_template, request, page)
+            except Exception:
+                logger.warning("prblm-builder: couldn't render %s %r's template %r",
+                               self.chrome_kind, self.name, self.site_template, exc_info=True)
+                return ""
         stream = self.content
         if not stream:
             return ""
@@ -129,8 +177,10 @@ class _SiteChromeItem(models.Model):
 class SiteHeader(_SiteChromeItem):
     content = StreamField([("header", HeaderBlock())], min_num=1, max_num=1,
                           default=header_default, verbose_name="Header")
+    chrome_kind = "header"
 
-    panels = [FieldPanel("name"), FieldPanel("is_default"), FieldPanel("content")]
+    panels = [FieldPanel("name"), FieldPanel("is_default"), ChromePreviewPanel("header"),
+              FieldPanel("site_template"), FieldPanel("content")]
 
     class Meta(_SiteChromeItem.Meta):
         verbose_name = "Header"
@@ -140,8 +190,10 @@ class SiteHeader(_SiteChromeItem):
 class SiteFooter(_SiteChromeItem):
     content = StreamField([("footer", FooterBlock())], min_num=1, max_num=1,
                           default=footer_default, verbose_name="Footer")
+    chrome_kind = "footer"
 
-    panels = [FieldPanel("name"), FieldPanel("is_default"), FieldPanel("content")]
+    panels = [FieldPanel("name"), FieldPanel("is_default"), ChromePreviewPanel("footer"),
+              FieldPanel("site_template"), FieldPanel("content")]
 
     class Meta(_SiteChromeItem.Meta):
         verbose_name = "Footer"
@@ -181,19 +233,28 @@ class BuilderPage(Page):
     header = models.ForeignKey(
         SiteHeader, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
         help_text="Used when Header is \"Choose one\".")
+    header_site_template = models.CharField(
+        max_length=255, blank=True, default="",
+        help_text="Which of the site's own header templates, when Header is \"My site's own\" "
+                  "(empty: the first).")
     footer_choice = models.CharField(
         "Footer", max_length=10, choices=CHROME_CHOICES, default="default",
         help_text="\"My site's own\" uses PRBLM_BUILDER_FOOTER_TEMPLATE.")
     footer = models.ForeignKey(
         SiteFooter, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
         help_text="Used when Footer is \"Choose one\".")
+    footer_site_template = models.CharField(
+        max_length=255, blank=True, default="",
+        help_text="Which of the site's own footer templates, when Footer is \"My site's own\" "
+                  "(empty: the first).")
 
     content_panels = Page.content_panels + [FieldPanel("body")]
     # Header / footer are layout, not content: edited from the "Page" tab of the builder
     # sidebar (one dropdown each), which writes into these hidden fields.
     builder_layout_panels = [
         FieldPanel(name, attrs={"data-prblm-page-option": ""})
-        for name in ("header_choice", "header", "footer_choice", "footer")
+        for name in ("header_choice", "header", "header_site_template",
+                     "footer_choice", "footer", "footer_site_template")
     ]
     template = "prblm_builder/blocks/builder_page.html"
 

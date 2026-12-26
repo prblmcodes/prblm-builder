@@ -219,7 +219,7 @@ class PageOptionsTests(TestCase):
     def test_site_template_choice_only_when_configured(self):
         r = self.builder(self.builder_page())
         header = [o for o in r.context["page_options"] if o["name"] == "header"][0]
-        self.assertIn("site", [c["value"] for c in header["choices"]])
+        self.assertIn("site:testapp/header.html", [c["value"] for c in header["choices"]])
 
     def own_page(self):
         return Page.objects.get(depth=1).add_child(
@@ -256,7 +256,8 @@ class PageOptionsTests(TestCase):
     def test_page_option_fields_are_in_the_form_but_hidden(self):
         page = self.builder_page()
         html = self.client.get(reverse("wagtailadmin_pages:edit", args=[page.id])).content.decode()
-        self.assertEqual(html.count("data-prblm-page-option"), 4 + 1)     # 4 panels + the CSS rule
+        # 6 panels (choice, chosen one, site template — header and footer) + the CSS rule
+        self.assertEqual(html.count("data-prblm-page-option"), 6 + 1)
         self.assertIn('name="header_choice"', html)
 
     def test_unsaved_choice_previewed_on_canvas(self):

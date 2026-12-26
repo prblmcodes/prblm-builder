@@ -134,6 +134,41 @@ def is_builtin(block):
     return module == BUILTIN_MODULE or module.startswith(BUILTIN_MODULE + ".")
 
 
+def designs(block):
+    """``(field, [(value, label), …])`` when ``block`` comes in several designs (2.2:
+    built-in blocks only, ``Meta.prblm_designs`` names the choice field — the builder and
+    the Block library list one entry per design), else ``(None, [])``."""
+    field = getattr(getattr(block, "meta", None), "prblm_designs", None)
+    if not field or not is_builtin(block):
+        return None, []
+    child = getattr(block, "child_blocks", {}).get(field)
+    choices = getattr(getattr(child, "field", None), "choices", None) or []
+    return field, [(str(v), str(lbl)) for v, lbl in choices if v not in ("", None)]
+
+
+def design_note(block, design):
+    """One line about a design (``Meta.prblm_design_notes``), or ``""``."""
+    notes = getattr(getattr(block, "meta", None), "prblm_design_notes", None) or {}
+    return str(notes.get(design, ""))
+
+
+def with_design(block, value, design):
+    """``value`` (a StructValue) set to ``design`` when the block has designs and it's one
+    of them; otherwise unchanged."""
+    field, choices = designs(block)
+    if field and design and design in {v for v, _l in choices}:
+        try:
+            value[field] = design
+        except Exception:
+            pass
+    return value
+
+
+def design_label(label, design_label_):
+    """"Header — Centred": a design's entry in the builder and the Block library."""
+    return f"{label} — {design_label_}"
+
+
 def block_key(name, block):
     """What makes two StreamField entries "the same block", across pages: the block's own
     class (``("class", "home.blocks.HeroBlock")``), whatever name each page gives it. Wagtail's

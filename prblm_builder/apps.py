@@ -4,7 +4,7 @@ from django.apps import AppConfig
 class PrblmBuilderConfig(AppConfig):
     name = "prblm_builder"
     label = "prblm_builder"
-    verbose_name = "Page builder"
+    verbose_name = "Prblm Builder"
     default_auto_field = "django.db.models.BigAutoField"
 
     def ready(self):

@@ -1,6 +1,6 @@
 # Upgrading
 
-1. Change the version you install (e.g. `@v2.0.1` → `@v2.1.0` in `requirements.txt`, or
+1. Change the version you install (e.g. `@v2.1.0` → `@v2.2.0` in `requirements.txt`, or
    download the new release wheel) and install it.
 2. Run `python manage.py migrate` (and `collectstatic` in production).
 3. Restart the server. The plugin's CSS/JS are version-stamped, so browsers load the new
@@ -58,6 +58,25 @@ listed in the CHANGELOG and below.
 ## Notes per version
 
 What changed in each version: [CHANGELOG.md](../CHANGELOG.md).
+
+**2.1 → 2.2** — run `python manage.py migrate` if you use the built-in blocks app
+(`prblm_builder.blocks`; migration `0004_header_footer_designs` records the new Design
+field and adds empty "site template" fields — no data changes); no setting needs changing.
+- Built-in **Header** and **Footer** have designs now (Header: Classic / Centred /
+  Minimal, Footer: Columns / Simple / Centred). Existing ones stay Classic / Columns and
+  look the same. Adding a Header / Footer starts with a gallery of the designs.
+- `PRBLM_BUILDER_HEADER_TEMPLATE` / `_FOOTER_TEMPLATE` also accept several templates by
+  name; a single path works as before. Builder pages that chose "My site's own" keep it.
+- The admin sidebar section **Page builder** is now called **Prblm Builder**. To keep the
+  old name: `PRBLM_BUILDER_MENU_LABEL = "Page builder"`. Admin addresses don't change.
+- The **Wider preview** button (bottom right of the canvas) is replaced by a **‹ Hide**
+  button next to the sidebar's tabs; a round button at the canvas's top left brings the
+  sidebar back, and the browser remembers it. Tell your editors.
+- With `PRBLM_BUILDER_PREVIEW_FROM_PAGE`, the canvas now also shows what your page
+  template renders **above and below** the sections (a title, an intro), read-only. If
+  something shows there that shouldn't (e.g. a site header that isn't a top-level
+  `<header>`), point `PRBLM_BUILDER_HEADER_SELECTOR` / `_FOOTER_SELECTOR` at it.
+- The editor has a phone layout below 800px wide.
 
 **2.0 → 2.1** — nothing to do: no migrations, no setting changes; install and restart.
 - New, optional: `PRBLM_BUILDER_PREVIEW_FROM_PAGE = True` makes previews take the fonts, CSS,
@@ -231,7 +250,7 @@ of yours returns the site's shared header/footer, wrap it in
 
 **0.3 → 0.4**
 - Run `python manage.py migrate`. Your 0.3 **Header & footer** content moves
-  automatically into **Page builder → Headers / Footers**, marked as the site default.
+  automatically into **Prblm Builder → Headers / Footers**, marked as the site default.
 - `{% prblm_header %}` / `{% prblm_footer %}` keep working (they show the site default).
 - Builder pages get *Header* / *Footer* options; existing ones use **Site default**, so
   nothing changes on your site.
@@ -241,6 +260,6 @@ of yours returns the site's shared header/footer, wrap it in
 - `PRBLM_BUILDER_SEED_NEW_BLOCKS` was removed: new blocks always start with content and
   the canvas marks them **"Not edited yet"**. Delete the setting (a startup warning,
   `prblm_builder.W001`, reminds you).
-- The Block library moved from *Settings* to the new **Page builder** sidebar section.
+- The Block library moved from *Settings* to the new **Page builder** sidebar section (called **Prblm Builder** since 2.2).
 - The built-in blocks are new and optional — nothing changes unless you add
   `prblm_builder.blocks`.
